@@ -1,0 +1,78 @@
+# --- Données (dépôt public : jamais de données brutes) ---
+data/raw/
+data/processed/
+*.csv
+*.CSV
+*.json.gz
+*.parquet
+*.xlsx
+*.xls
+!data/samples/**
+!tests/fixtures/**
+
+# Documents de connaissance confidentiels
+knowledge/docs/private/
+*.pdf
+!docs/**/*.pdf
+
+# Bases locales
+*.sqlite
+*.sqlite3
+*.db
+
+# Modèles entraînés et poids LLM
+models/
+*.pkl
+*.joblib
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.gguf
+*.bin
+
+# Index RAG / embeddings
+vector_store/
+chroma/
+*.faiss
+*.index
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+secrets/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+*.egg-info/
+build/
+dist/
+
+# Node / React
+node_modules/
+frontend/dist/
+frontend/build/
+.vite/
+npm-debug.log*
+yarn-error.log*
+
+# Exports générés
+exports/
+reports/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
