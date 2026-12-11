@@ -1,0 +1,15 @@
+id   type          @3  @5  rang  meilleur résultat
+Q01  explication   non non >10   02_NASA_RCM_Guide_2008.pdf p.263
+Q02  explication   non non >10   02_NASA_RCM_Guide_2008.pdf p.440
+Q03  explication   non non >10   08_MAX31865_datasheet.pdf p.10
+Q04  seuil         oui oui    1  02_NASA_RCM_Guide_2008.pdf p.161
+Q05  seuil         oui oui    1  01_WEG_moteurs_IOM_50033244_ p.60
+Q06  procedure     non non >10   02_NASA_RCM_Guide_2008.pdf p.272
+Q07  procedure     non non >10   (aucun résultat)
+Q08  capteur       oui oui    2  07_WitMotion_WTVB01-485_manu p.2
+Q09  courant       non non >10   (aucun résultat)
+Q10  sans_reponse  -   -   -     (aucun résultat)  (abstention attendue)
+
+Recall@3 = 3/9 = 33%
+Recall@5 = 3/9 = 33%
+MRR@10   = 0.28

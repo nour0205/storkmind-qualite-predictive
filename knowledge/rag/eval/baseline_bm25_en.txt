@@ -1,0 +1,15 @@
+id   type          @3  @5  rang  meilleur résultat
+Q01  explication   non non >10   01_WEG_moteurs_IOM_50033244_ p.30
+Q02  explication   non non >10   02_NASA_RCM_Guide_2008.pdf p.298
+Q03  explication   non non >10   08_MAX31865_datasheet.pdf p.10
+Q04  seuil         oui oui    2  01_WEG_moteurs_IOM_50033244_ p.61
+Q05  seuil         oui oui    1  01_WEG_moteurs_IOM_50033244_ p.60
+Q06  procedure     oui oui    3  01_WEG_moteurs_IOM_50033244_ p.79
+Q07  procedure     non non >10   03_DOE_FEMP_OM_Guide_Ch6_Pre p.9
+Q08  capteur       non non >10   07_WitMotion_WTVB01-485_manu p.2
+Q09  courant       non non    7  04_DOE_Motor_Sourcebook_2008 p.41
+Q10  sans_reponse  -   -   -     02_NASA_RCM_Guide_2008.pdf p.98  (abstention attendue)
+
+Recall@3 = 3/9 = 33%
+Recall@5 = 3/9 = 33%
+MRR@10   = 0.22

@@ -1,0 +1,4 @@
+# Données générées : ne jamais les publier (le dépôt est public)
+*.sqlite
+cache/
+*.pdf
