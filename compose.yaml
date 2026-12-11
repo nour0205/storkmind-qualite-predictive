@@ -1,0 +1,52 @@
+name: storkmind
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    environment:
+      API_TARGET: http://api:8000
+    ports:
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - ./apps/web/src:/app/apps/web/src
+    depends_on:
+      - api
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      DB_PATH: /data/storkmind.db
+      VLLM_URL: http://vllm:8000/v1
+      VLLM_MODEL: Qwen/Qwen3-1.7B
+    volumes:
+      - ./apps/api:/app
+      - sqlite_data:/data
+
+  vllm:
+    profiles: [ai]
+    image: vllm/vllm-openai:v0.19.1
+    gpus: all
+    shm_size: 1g
+    environment:
+      HF_HUB_OFFLINE: "${HF_HUB_OFFLINE:-0}"
+      VLLM_NO_USAGE_STATS: "1"
+    volumes:
+      - model_cache:/root/.cache/huggingface
+    command:
+      - --model
+      - Qwen/Qwen3-1.7B
+      - --max-model-len
+      - "4096"
+      - --max-num-seqs
+      - "1"
+      - --gpu-memory-utilization
+      - "0.75"
+      - --enforce-eager
+
+volumes:
+  sqlite_data:
+  model_cache:
