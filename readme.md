@@ -1,47 +1,105 @@
-# Lancer StorkMind
+# StorkMind — Qualité prédictive
 
-## Démarrage avec Docker
+## Prérequis
 
-1. Ouvrir **Docker Desktop** et attendre que le moteur soit démarré.
-2. Ouvrir PowerShell **à la racine du dépôt**, dans le dossier qui contient `compose.yaml`.
-3. Lancer l’application :
+- Docker Desktop avec Docker Compose.
+- Un GPU NVIDIA compatible pour utiliser vLLM.
+- WSL 2 pour l'accélération GPU sous Windows.
+
+Toutes les commandes doivent être exécutées depuis la racine du projet.
+
+## 1. Mode normal
+
+Démarre le frontend React, l'API Flask et la base SQLite destinée aux acquisitions réelles.
 
 ```powershell
 docker compose up -d --build
-docker compose ps
 ```
 
-Quand `web` et `api` sont tous les deux **Up**, ouvrir [http://localhost:5173](http://localhost:5173).
+## 2. Mode émulateur
 
-**Vérifier que l’API répond** :
+Démarre l'application, l'émulateur Arduino et le module d'acquisition.
 
 ```powershell
-Invoke-RestMethod http://localhost:5173/api/health
+docker compose -f compose.yaml -f compose.emulator.yaml up -d --build
 ```
 
-Résultat attendu : `status: ok`.
+Par défaut, l'émulateur simule un moteur à vide, une mise en charge après 10 secondes et un balourd après 30 secondes.
 
-## Activer le chatbot local
+### Configurer le scénario
 
-Cette étape nécessite un GPU NVIDIA accessible à Docker. Sur Windows, utiliser Docker Desktop avec le moteur WSL 2.
+Les scénarios disponibles sont `normal` et `balourd`.
 
 ```powershell
-docker compose --profile ai up -d
+$env:EMULATOR_SCENARIO = "normal"
+$env:EMULATOR_SEED = "42"
+
+docker compose -f compose.yaml -f compose.emulator.yaml up -d
+```
+
+### Données simulées
+
+- Acquisition vibratoire à 1 000 Hz.
+- Transmission des indicateurs à 5 Hz.
+- Signaux bruts archivés dans `data/simulated/`.
+- Base SQLite dédiée aux simulations.
+
+## 3. Mode normal avec vLLM
+
+```powershell
+docker compose --profile ai up -d --build
+```
+
+## 4. Mode émulateur avec vLLM
+
+```powershell
+docker compose -f compose.yaml -f compose.emulator.yaml --profile ai up -d --build
+```
+
+Le premier démarrage de vLLM nécessite le téléchargement
+de l'image Docker et des poids du modèle.
+
+## Accéder à l'application
+
+- Dashboard — http://localhost:5173
+- État de l'API — http://localhost:5173/api/health
+- Dernières mesures — http://localhost:5173/api/measurements
+
+## Consulter les logs
+
+### Application
+
+```powershell
+docker compose logs -f web api
+```
+
+### Émulateur et acquisition
+
+```powershell
+docker compose -f compose.yaml -f compose.emulator.yaml logs -f emulator acquisition
+```
+
+### vLLM
+
+```powershell
 docker compose logs -f vllm
 ```
 
-Le premier lancement télécharge l’image vLLM et les poids du modèle. Attendre la fin du chargement avant de tester le chatbot. `Ctrl+C` quitte l’affichage des journaux.
+## Arrêter l'application
 
-## Arrêter le projet
+### Mode normal
 
 ```powershell
 docker compose --profile ai down
 ```
 
-Les données SQLite sont conservées.
+### Mode émulateur
 
-## Dépannage rapide
+```powershell
+docker compose -f compose.yaml -f compose.emulator.yaml --profile ai down
+```
 
-- **La page ne s’ouvre pas** : vérifier l’état des services avec `docker compose ps`, puis consulter `docker compose logs --tail 50 web api`.
-- **Docker répond avec une erreur 500** : lancer `docker version`. Attendre que Docker Desktop soit prêt et que la section `Server` s’affiche avant de relancer Compose.
-- **Le port 5173 est déjà utilisé** : arrêter le serveur Vite lancé dans un autre terminal, puis relancer Compose.
+Arrêter le mode actif avant d'en démarrer un autre.
+
+Les bases SQLite et les signaux enregistrés sont conservés
+après l'arrêt des conteneurs.
