@@ -1,0 +1,8 @@
+{
+  "type": "metadata",
+  "session_id": "107e0aa2-4664-4838-9bb3-4b76c9996781",
+  "source": "simulation",
+  "scenario": "balourd",
+  "seed": 42,
+  "fault_start_s": 30
+}

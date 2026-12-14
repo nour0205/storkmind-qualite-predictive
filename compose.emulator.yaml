@@ -1,0 +1,40 @@
+
+services:
+  api:
+    volumes:
+      - sqlite_emulator_data:/data
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2).close()"
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  emulator:
+    build:
+      context: ./apps/emulator
+    environment:
+      EMULATOR_HOST: 0.0.0.0
+      EMULATOR_SCENARIO: ${EMULATOR_SCENARIO:-balourd}
+      EMULATOR_SEED: ${EMULATOR_SEED:-42}
+
+  acquisition:
+    build:
+      context: ./apps/acquisition
+    environment:
+      SERIAL_URL: socket://emulator:8765
+      API_URL: http://api:8000/api/measurements
+      RECORD_DIR: /recordings
+    volumes:
+      - ./data/simulated:/recordings
+    depends_on:
+      api:
+        condition: service_healthy
+      emulator:
+        condition: service_started
+
+volumes:
+  sqlite_emulator_data:
