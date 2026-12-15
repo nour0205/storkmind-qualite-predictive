@@ -1,0 +1,12 @@
+id   type          @3  @5  rang  meilleur résultat
+Q01  explication   oui oui    2  10_WEG_moteurs_IOM_50033244_ p.40
+Q02  explication   non non >10   10_WEG_moteurs_IOM_50033244_ p.37
+Q03  explication   non oui    5  10_WEG_moteurs_IOM_50033244_ p.40
+Q05  seuil         oui oui    1  10_WEG_moteurs_IOM_50033244_ p.42
+Q06  procedure     oui oui    2  10_WEG_moteurs_IOM_50033244_ p.27
+Q07  procedure     non non >10   10_WEG_moteurs_IOM_50033244_ p.5
+Q10  sans_reponse  -   -   -     10_WEG_moteurs_IOM_50033244_ p.27  (abstention attendue)
+
+Recall@3 = 3/6 = 50%
+Recall@5 = 4/6 = 67%
+MRR@10   = 0.37

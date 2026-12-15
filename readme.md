@@ -1,5 +1,9 @@
 # StorkMind — Qualité prédictive
 
+Projet étudiant **CESI × StorkMind (AlsaceTech)**. Un prototype Arduino (ICAM) mesure le **courant**, la **température (PT100)** et la **vibration 3 axes** d'un moteur. L'objectif est de détecter une anomalie (balourd) avec un modèle non supervisé, puis d'en **expliquer** la cause probable avec un petit LLM local et un RAG.
+
+> Le LLM explique, il ne détecte jamais. La détection vient uniquement du modèle de la brique 2.
+
 ## Prérequis
 
 - Docker Desktop avec Docker Compose.
@@ -103,3 +107,21 @@ Arrêter le mode actif avant d'en démarrer un autre.
 
 Les bases SQLite et les signaux enregistrés sont conservés
 après l'arrêt des conteneurs.
+
+## Calendrier
+
+| Date | Jalon |
+|---|---|
+| 11/12/2026 | Bibliographie annotée |
+| Semaine du 14/12 | Données banc v1 |
+| 04/01/2027 | Briques fonctionnelles |
+| 15/01/2027 | Gel de l'intégration |
+| 22/01/2027 | Soutenance |
+
+## Données : attention, dépôt public
+
+Ce dépôt est **public**. On n'y met **jamais** les données brutes ICAM ou StorkMind, ni de document confidentiel, ni de clé d'API. Les données restent en local dans `data/raw/` (ignoré par Git). Voir [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Contribuer
+
+Voir [CONTRIBUTING.md](CONTRIBUTING.md).
