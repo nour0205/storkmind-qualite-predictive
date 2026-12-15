@@ -18,6 +18,7 @@ Tous les PDF téléchargés sont des **PDF texte** (couche texte vérifiée page
 | 7 | `07_WitMotion_WTVB01-485_manual.pdf` | WTVB01-485 Vibration Sensor User Manual (v24-09-06) | WitMotion, via [sensor-test.de](https://www.sensor-test.de/assets/Fairs/2025/ProductNews/PDFs/USER-MANUAL-WTVB01-485.pdf) | Pas de mention de licence ; © fabricant implicite. Usage interne. | 42 | Texte | Tableaux de registres Modbus, schéma de câblage (image) |
 | 8 | `08_MAX31865_datasheet.pdf` | MAX31865 RTD-to-Digital Converter, datasheet rév. 3 | Analog Devices — [PDF](https://www.analog.com/media/en/technical-documentation/data-sheets/max31865.pdf) | © Analog Devices, téléchargement public. Usage interne. | 26 | Texte | Tableaux électriques, registres, schémas d'application |
 | 9 | `09_DFRobot_SEN0287_wiki.txt` + `09b_DFRobot_SEN0287_arduino_guide.txt` | Gravity: Analog AC Current Sensor (5A) — fiche wiki + guide Arduino | DFRobot — [wiki](https://wiki.dfrobot.com/sen0287/), [guide](https://wiki.dfrobot.com/sen0287/docs/24411) | « © DFRobot. All rights reserved. » Usage interne. | page web (texte extrait ; HTML brut dans `_original/`) | Texte | Tableau de spécifications, code Arduino |
+| 10 | `10_WEG_moteurs_IOM_50033244_FR.pdf` | Manuel d'installation, d'utilisation et de maintenance de moteurs électriques : traduction française du n°1 (code 50033244, doc. 50069265, 06/2021) | WEG — [PDF](https://static.weg.net/medias/downloadcenter/ha2/h0e/WEG-WMO-manuel-d-installation-d-utilisation-et-de-maintenance-de-moteurs-electriques-50069265-manuel-french-web.pdf) | © WEG, téléchargement public gratuit. Usage interne, citer la source. Pas de redistribution. | 56 | Texte (p. 8-9 presque vides) | Mêmes tableaux que le n°1 : limites de vibration, dépannage |
 
 Les n°5 et n°8 ont été téléchargés à la main (PMC et analog.com bloquent les scripts).
 
@@ -66,12 +67,12 @@ Le document le plus riche pour les seuils et les procédures. Ne pas tout indexe
 - **Pas d'OCR** : tous les documents ont une couche texte.
 - **Tableaux** : activer l'extraction de tableaux de Docling (TableFormer). Le tableau 10-5 de la NASA (zones ISO) est mal rendu en texte brut : les lettres A-D sont décalées par rapport aux seuils. Le vérifier à la main après conversion, ou le saisir comme **règle versionnée** dans la base de règles plutôt que de compter sur le découpage.
 - **Pagination** : pour WEG, NASA et DOE, la page imprimée diffère de la page PDF. Stocker les deux dans les métadonnées des passages (`page_pdf`, `page_label`) pour que les citations soient vérifiables.
-- **Langue** : corpus en anglais. Si les questions sont posées en français, prévoir des embeddings multilingues (ex. `multilingual-e5` ou `bge-m3`) : BM25 seul ratera les correspondances français → anglais.
+- **Langue** : **le corpus final sera entièrement en français.** Les documents de cet inventaire, en anglais, forment un corpus de développement provisoire. Tant qu'on l'utilise, BM25 seul rate les correspondances français → anglais. Pour le corpus final, il faudra des embeddings qui gèrent bien le français et une racinisation française pour BM25 (FTS5 n'en propose pas).
 - **Taille** : NASA (472 p.) dominera l'index ; filtrer les chapitres utiles pour limiter le bruit.
 
 ## Ce qui doit venir de l'équipe ou de StorkMind
-1. **Liste des documents autorisés par StorkMind** (Naïm Samet) : notices internes, procédures maintenance/qualité réelles ou anonymisées. À demander vite, vu le risque de passation dès le 14/12.
-2. **Fiche technique du moteur du banc ICAM** (moteur monocylindre : plaque signalétique, puissance, vitesse nominale) : à demander à Aya et Baptiste. Sans elle, impossible de dire quelle classe ISO ou quelle limite WEG s'applique.
+1. **Liste des documents autorisés par StorkMind** : notices internes, procédures maintenance/qualité réelles ou anonymisées.
+2. **Fiche technique du moteur du banc ICAM** (moteur monocylindre : plaque signalétique, puissance, vitesse nominale) : à demander à l'ICAM. Sans elle, impossible de dire quelle classe ISO ou quelle limite WEG s'applique.
 3. **Fiche qualité fictive** (équipe scénario) : historique d'incidents, non-conformités, actions correctives, pour les questions de type « historique ».
 4. **Règles signaux → causes versionnées** (R-01, R-02, R-03 balourd…) : identifiant, version, conditions (axe, RMS, courant, régime à vide/en charge), cause, action, source (doc + page de ce corpus).
 5. **Procédure d'équilibrage et d'alignement du banc** (même courte) si l'ICAM en a une, plus réaliste qu'un guide général.

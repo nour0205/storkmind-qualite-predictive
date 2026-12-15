@@ -1,11 +1,12 @@
 """Ingestion du corpus RAG.
 
 Convertit les documents du corpus avec Docling, les découpe en passages
-(environ 300 à 500 mots, sans jamais couper entre deux pages pour garder
+(500 mots au plus par défaut, sans jamais couper entre deux pages pour garder
 une citation exacte) et les stocke dans une base SQLite avec un index FTS5.
 
 Usage :
     python ingest.py --corpus ../docs/private --db rag.sqlite
+    python ingest.py --max-words 250 --overlap 30 --db rag_250.sqlite   # passages plus courts
 """
 import argparse
 import json
@@ -19,8 +20,7 @@ from docling.datamodel.pipeline_options import PdfPipelineOptions
 from docling.document_converter import DocumentConverter, PdfFormatOption
 from docling_core.types.doc import DocItemLabel, TableItem
 
-MAX_WORDS = 500   # taille maximale d'un passage
-MIN_WORDS = 300   # taille visée avant de couper
+MAX_WORDS = 500   # taille maximale d'un passage (modifiable avec --max-words)
 OVERLAP = 50      # mots repris d'un passage au suivant quand une page est coupée
 
 
@@ -66,7 +66,8 @@ def txt_pages(path: Path) -> dict[int, list[str]]:
     return {1: blocks}
 
 
-def chunk_page(blocks: list[str], heading: str) -> tuple[list[str], str]:
+def chunk_page(blocks: list[str], heading: str, max_words: int = MAX_WORDS,
+               overlap: int = OVERLAP) -> tuple[list[str], str]:
     """Découpe une page en passages. Renvoie (passages, dernier titre vu).
 
     Chaque passage commence par le titre de section en vigueur au début
@@ -86,16 +87,16 @@ def chunk_page(blocks: list[str], heading: str) -> tuple[list[str], str]:
     passages = []
     start = 0
     while start < len(words):
-        end = min(start + MAX_WORDS, len(words))
-        # Si le reste de la page est court, on le garde dans le même passage.
-        if len(words) - end < MIN_WORDS // 2:
+        end = min(start + max_words, len(words))
+        # Si le reste de la page est court (moins de 30 % d'un passage), on le garde dans le même passage.
+        if len(words) - end < max_words * 3 // 10:
             end = len(words)
         body = " ".join(words[start:end])
         title = headings[start]
         passages.append(f"[{title}] {body}" if title else body)
         if end == len(words):
             break
-        start = end - OVERLAP
+        start = end - overlap
     return passages, heading
 
 
@@ -126,6 +127,8 @@ def main() -> None:
     ap.add_argument("--corpus", type=Path, default=Path("../docs/private"), help="dossier des documents")
     ap.add_argument("--db", type=Path, default=Path("rag.sqlite"), help="base SQLite à créer")
     ap.add_argument("--cache", type=Path, default=Path("cache"), help="cache des conversions Docling")
+    ap.add_argument("--max-words", type=int, default=MAX_WORDS, help="taille maximale d'un passage, en mots")
+    ap.add_argument("--overlap", type=int, default=OVERLAP, help="recouvrement quand une page est coupée, en mots")
     args = ap.parse_args()
 
     args.cache.mkdir(exist_ok=True)
@@ -138,7 +141,7 @@ def main() -> None:
         pages = pdf_pages(converter, f, args.cache) if f.suffix.lower() == ".pdf" else txt_pages(f)
         heading, n = "", 0
         for page in sorted(pages):
-            passages, heading = chunk_page(pages[page], heading)
+            passages, heading = chunk_page(pages[page], heading, args.max_words, args.overlap)
             for i, text in enumerate(passages):
                 con.execute(
                     "INSERT INTO passages (doc, page, chunk, text) VALUES (?, ?, ?, ?)",

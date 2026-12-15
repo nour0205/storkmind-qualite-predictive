@@ -33,6 +33,6 @@ Répartition : 3 explications d'alerte, 2 seuils, 2 procédures, 1 capteur, 1 co
 ## À noter avant l'évaluation
 1. **Trois questions dépendent de règles à écrire** : Q01 (R-03 balourd), Q02 (roulement / lubrification) et Q03 (surcharge). Le corpus justifie la cause, mais c'est la règle versionnée qui doit être citée en premier. Proposition : chaque règle porte le champ `source` = document + page ci-dessus.
 2. **Q04 et Q07 mélangent les unités** : la NASA donne des limites en in/s, crête ou RMS selon le tableau, et le WTVB01 renvoie des mm/s. Il faut vérifier avec l'ICAM si sa vitesse est en RMS ou en crête avant d'écrire la règle seuil.
-3. **Questions en français, corpus en anglais** : c'est exactement le cas que BM25 seul ratera. Bon test pour comparer BM25 et hybride.
+3. **Questions en français, corpus provisoire en anglais** : c'est exactement le cas que BM25 seul ratera. Le corpus final sera en français : ce jeu de test sera alors à refaire, avec des sources attendues dans les documents français.
 4. **Critère de réussite du retrieval** : une question est réussie si au moins un passage de la bonne page (`doc` + `page_pdf`) est dans le top 3 (Recall@3). Pour Q10, la réussite est l'abstention de bout en bout, pas un rappel.
 5. Le moteur du banc est-il en classe I ? Probablement (petit moteur), mais à confirmer avec sa plaque signalétique.
