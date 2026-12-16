@@ -1,9 +1,15 @@
 # Inventaire du corpus RAG — Qualité prédictive (CESI × StorkMind)
 
-Constitué le 11/12/2026. Dossier local : `knowledge/docs/private/` (ignoré par Git : les PDF ne sont jamais versionnés, les télécharger depuis les liens ci-dessous).
+Constitué le 11/12/2026. Dossier local : `apps/knowledge/docs/private/` (ignoré par Git : les PDF ne sont jamais versionnés, les télécharger depuis les liens ci-dessous).
 Tous les PDF téléchargés sont des **PDF texte** (couche texte vérifiée page par page avec `pdftotext` : aucune page vide), donc **pas d'OCR nécessaire**. Les tableaux, en revanche, demandent le mode tableaux de Docling (voir « Points d'attention »).
 
 > ⚠️ **Licences.** Seuls les n°4 (DOE), n°3 (DOE/FEMP), n°2 (NASA) sont des œuvres du gouvernement américain, en principe hors droit d'auteur aux États-Unis, et le n°6 est sous CC BY 4.0. Les documents fabricants (WEG, WitMotion, DFRobot) sont publics et gratuits mais **sous droit d'auteur** : ils conviennent à un usage interne (indexation locale, citation courte avec la source) mais **ne doivent pas être commités dans le dépôt GitHub public** ni redistribués. Règle simple : le dépôt contient le script de téléchargement et cet inventaire, jamais les PDF.
+
+## Corpus indexé (16/12/2026)
+
+**Le RAG n'indexe que des documents en français : n°10 à 13.** Les documents de StorkMind n'arriveront pas : le corpus est donc constitué de documents publics en français, complétés plus tard par des documents internes fictifs (procédures, historique d'incidents), signalés comme tels.
+
+Les n°1 à 9, en anglais, ne sont plus indexés. Ils restent en référence dans `docs/private/_anglais/`, un sous-dossier que `ingest.py` ne lit pas.
 
 ## Tableau récapitulatif
 
@@ -19,6 +25,9 @@ Tous les PDF téléchargés sont des **PDF texte** (couche texte vérifiée page
 | 8 | `08_MAX31865_datasheet.pdf` | MAX31865 RTD-to-Digital Converter, datasheet rév. 3 | Analog Devices — [PDF](https://www.analog.com/media/en/technical-documentation/data-sheets/max31865.pdf) | © Analog Devices, téléchargement public. Usage interne. | 26 | Texte | Tableaux électriques, registres, schémas d'application |
 | 9 | `09_DFRobot_SEN0287_wiki.txt` + `09b_DFRobot_SEN0287_arduino_guide.txt` | Gravity: Analog AC Current Sensor (5A) — fiche wiki + guide Arduino | DFRobot — [wiki](https://wiki.dfrobot.com/sen0287/), [guide](https://wiki.dfrobot.com/sen0287/docs/24411) | « © DFRobot. All rights reserved. » Usage interne. | page web (texte extrait ; HTML brut dans `_original/`) | Texte | Tableau de spécifications, code Arduino |
 | 10 | `10_WEG_moteurs_IOM_50033244_FR.pdf` | Manuel d'installation, d'utilisation et de maintenance de moteurs électriques : traduction française du n°1 (code 50033244, doc. 50069265, 06/2021) | WEG — [PDF](https://static.weg.net/medias/downloadcenter/ha2/h0e/WEG-WMO-manuel-d-installation-d-utilisation-et-de-maintenance-de-moteurs-electriques-50069265-manuel-french-web.pdf) | © WEG, téléchargement public gratuit. Usage interne, citer la source. Pas de redistribution. | 56 | Texte (p. 8-9 presque vides) | Mêmes tableaux que le n°1 : limites de vibration, dépannage |
+| 11 | `11_LeroySomer_moteurs_LS_4850_FR.pdf` | Moteurs asynchrones triphasés LS/LSES, FLS/FLSES, CILS, PLSES — Installation et mise en service, réf. 4850 fr - 2026.05 / i | Nidec Leroy-Somer — [PDF](https://www.leroy-somer.com/documentation_pdf/4850_fr.pdf) | © Nidec Leroy-Somer, téléchargement public gratuit. Usage interne, citer la source. Pas de redistribution. | 56 | Texte | Guide de dépannage (p. 18), maintenance préventive (p. 17 : balourds, désalignements, roulements), graissage et paliers (p. 16 et suivantes) |
+| 12 | `12_ABB_Guide_Moteurs_BT_2019_FR.pdf` | Moteurs basse tension — Guide Moteurs, 4e édition (juillet 2019) | ABB — [PDF](https://library.e.abb.com/public/c4c769107642425ba14496b23dd88ec3/9AKK105285_ABB_Guide_Moteurs_REV_D_FR_07-2019.pdf) | © ABB 2019, téléchargement public gratuit. Usage interne, citer la source. | 112 | Texte | Équilibrage (§ 5.7) et limites de vibration IEC 60034-14 (§ 5.8, tableau 5.1, p. 66), isolation, échauffement, roulements |
+| 13 | `13_Eduscol_TP_analyse_vibratoire_balourd_FR.pdf` | Travaux pratiques « Étude du balourd » — analyse vibratoire, éléments de correction | Eduscol STI (ministère de l'Éducation nationale) — [PDF](https://sti.eduscol.education.fr/sites/eduscol.education.fr.sti/files/ressources/pedagogiques/16376/16376-tp-1-elements-de-correction-analyse-vibratoire-balourd.pdf) | Ressource pédagogique publique ; licence à vérifier. Usage interne. | 9 | Texte | Tableau de reconnaissance des avaries (p. 9 : balourd 1 × RPM radial, désalignement 2 × RPM axial et radial, roulements en hautes fréquences) |
 
 Les n°5 et n°8 ont été téléchargés à la main (PMC et analog.com bloquent les scripts).
 

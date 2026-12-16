@@ -26,7 +26,7 @@ MODELS = {
     "e5-base": {"name": "intfloat/multilingual-e5-base", "query": "query: ", "passage": "passage: ", "max_tokens": 512},
     "bge-m3": {"name": "BAAI/bge-m3", "query": "", "passage": "", "max_tokens": 1024},
 }
-DEFAULT_MODEL = "e5-small"
+DEFAULT_MODEL = "bge-m3"
 MODES = ("bm25", "vector", "hybrid")
 RRF_K = 60       # constante usuelle de RRF : atténue l'écart entre les premiers rangs
 RRF_DEPTH = 50   # nombre de résultats de chaque liste pris en compte dans la fusion
