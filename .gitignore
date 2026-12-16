@@ -9,10 +9,10 @@ data/processed/
 *.xls
 !data/samples/**
 !tests/fixtures/**
-!knowledge/rag/eval/*.csv
+!apps/knowledge/rag/eval/*.csv
 
 # Documents de connaissance confidentiels
-knowledge/docs/private/
+apps/knowledge/docs/private/
 *.pdf
 !docs/**/*.pdf
 
