@@ -1,0 +1,31 @@
+Questions : eval\questions_test_fr_v0.csv  (fr)   embeddings : bge-m3
+Rang de la première bonne page (>10 = absente du top 10)
+
+id   type             bm25  vector  hybrid    cos1
+Q01  explication         4       1       2   0.639
+Q02  explication       >10       5     >10   0.611
+Q03  explication         3     >10       4   0.642
+Q05  seuil               1       1       1   0.658
+Q06  procedure           4       1       2   0.706
+Q07  procedure         >10       5       9   0.606
+Q10  sans_reponse        -       -       -   0.592  (abstention attendue)
+Q11  seuil               1       1       1   0.664
+Q12  procedure           3       1       2   0.589
+Q13  seuil               1       1       1   0.686
+Q14  procedure           2       1       1   0.719
+Q15  explication         1       4       1   0.672
+Q16  procedure           1       3       1   0.681
+Q17  procedure           8       1       3   0.720
+Q18  explication         2       1       2   0.627
+Q19  procedure           1       1       1   0.660
+Q20  explication         1       1       1   0.671
+Q21  procedure           2       1       1   0.631
+Q22  sans_reponse        -       -       -   0.448  (abstention attendue)
+Q23  sans_reponse        -       -       -   0.537  (abstention attendue)
+Q24  sans_reponse        -       -       -   0.514  (abstention attendue)
+
+                 bm25  vector  hybrid
+Recall@3          71%     76%     82%
+Recall@5          82%     94%     88%
+MRR@10           0.58    0.76    0.69
+(17 questions évaluées)

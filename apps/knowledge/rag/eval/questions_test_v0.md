@@ -1,6 +1,6 @@
 # Jeu de questions test du RAG — v0 (brouillon à relire)
 
-11/12/2026. 10 questions construites à partir du corpus décrit dans `knowledge/docs/INVENTAIRE.md` : la réponse a été trouvée d'abord dans les PDF, puis la question rédigée.
+11/12/2026. 10 questions construites à partir du corpus décrit dans `apps/knowledge/docs/INVENTAIRE.md` : la réponse a été trouvée d'abord dans les PDF, puis la question rédigée.
 **Pages** : `page_pdf` = numéro de page dans le fichier PDF (celui que Docling renverra) ; `page_imprimée` = numéro écrit en bas de page. Toutes les pages ont été vérifiées sur le texte extrait des PDF.
 Version machine pour le script d'évaluation : `questions_test_v0.csv` (séparateur `;`, UTF-8).
 
