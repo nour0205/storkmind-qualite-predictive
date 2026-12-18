@@ -7,7 +7,9 @@ Tous les PDF téléchargés sont des **PDF texte** (couche texte vérifiée page
 
 ## Corpus indexé (16/12/2026)
 
-**Le RAG n'indexe que des documents en français : n°10 à 13.** Les documents de StorkMind n'arriveront pas : le corpus est donc constitué de documents publics en français, complétés plus tard par des documents internes fictifs (procédures, historique d'incidents), signalés comme tels.
+**Le RAG n'indexe que des documents en français : documents publics n°10 à 13 et documents internes n°20 et suivants.** Les documents de StorkMind n'arriveront pas : le corpus est donc constitué de documents publics en français, complétés par des documents internes rédigés par l'équipe (voir ci-dessous).
+
+**Documents internes (n° 20 et suivants)** : rédigés par l'équipe, synthétiques (incidents et réglages inventés, aucune donnée StorkMind ou ICAM), sans mention « fictif » dans les PDF. Sources et générateur dans `docs/internes/` (voir `docs/internes/MAINTENANCE.md`) ; les PDF sont générés dans `docs/private/`. Révision A (16/12/2026), à réécrire : n° 20 NT-DIAG-01 règles de diagnostic (R-01 à R-12), n° 21 REG-INC-01 registre de 18 incidents, n° 22 MO-BAL-01 procédure balourd.
 
 Les n°1 à 9, en anglais, ne sont plus indexés. Ils restent en référence dans `docs/private/_anglais/`, un sous-dossier que `ingest.py` ne lit pas.
 

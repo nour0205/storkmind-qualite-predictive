@@ -8,6 +8,7 @@ Brique RAG du projet « Qualité prédictive » : on transforme le corpus docume
 apps/knowledge/
 ├── docs/
 │   ├── INVENTAIRE.md          <- liste des documents, sources, licences
+│   ├── internes/              <- sources des documents internes (n° 20+), générés en PDF dans private/
 │   └── private/               <- PDF du corpus, NON versionnés (.gitignore)
 └── rag/
     ├── ingest.py              <- conversion Docling -> passages -> SQLite FTS5
@@ -22,7 +23,7 @@ apps/knowledge/
         └── baseline_*.txt                <- résultats de référence
 ```
 
-Les PDF, la base `rag.sqlite` et le dossier `cache/` ne sont pas versionnés : plusieurs documents fabricants sont sous droit d'auteur et le dépôt est public. Télécharger les documents depuis les liens de `docs/INVENTAIRE.md` dans `apps/knowledge/docs/private/`.
+Les PDF, la base `rag.sqlite` et le dossier `cache/` ne sont pas versionnés : plusieurs documents fabricants sont sous droit d'auteur et le dépôt est public. Télécharger les documents publics depuis les liens de `docs/INVENTAIRE.md` dans `apps/knowledge/docs/private/`, puis générer les documents internes avec `docs/internes/build_pdf.py` (voir `docs/internes/MAINTENANCE.md`).
 
 ## Installation
 
@@ -48,6 +49,7 @@ python ingest.py --corpus ../docs/private --db rag.sqlite
 - Une page donne un ou plusieurs passages d'au plus 500 mots, avec 50 mots de recouvrement quand une page est coupée. **Un passage ne déborde jamais sur la page suivante**, pour que la citation (document + page) soit exacte.
 - Chaque passage commence par le dernier titre de section vu, entre crochets.
 - `page` est le numéro de page **dans le fichier PDF** (1 = première page), et non le numéro imprimé.
+- Les `.md` dont le nom commence par deux chiffres sont aussi lus, sans Docling : une section `##` y joue le rôle d'une page, et son titre est stocké dans la colonne `section` pour la citation.
 - La conversion est mise en cache dans `cache/`. Relancer le script après une modification du découpage ne reconvertit pas les PDF. Supprimer `cache/` pour forcer une nouvelle conversion.
 
 Durée : de 3 à 70 s par page sur CPU selon le document (70 s pour le guide ABB et 13 s pour le manuel WEG, dont certaines pages sont chargées en dessins vectoriels). Les passages suivants prennent quelques secondes grâce au cache.
@@ -124,6 +126,6 @@ BM25 n'a pas de racinisation française (FTS5 : « équilibrage » ne trouve pas
 
 ## Prochaines étapes
 
-1. Ajouter les documents internes fictifs, puis des questions test écrites par une autre personne de l'équipe.
+1. Réécrire les documents internes (n° 20+, `docs/internes/`), puis ajouter des questions test écrites par une autre personne de l'équipe.
 2. Abstention : la confier au LLM (consigne : répondre « preuves insuffisantes » si les 5 passages ne contiennent pas la réponse) et la tester sur Q10 et Q22-Q24.
-3. Brancher les règles versionnées (R-xx) et la base d'incidents.
+3. Brancher les règles versionnées (`rules/regles_diagnostic.yaml`, R-xx) et le registre d'incidents (`incidents/registre_incidents.csv`).

@@ -4,6 +4,10 @@ Convertit les documents du corpus avec Docling, les découpe en passages
 (500 mots au plus par défaut, sans jamais couper entre deux pages pour garder
 une citation exacte) et les stocke dans une base SQLite avec un index FTS5.
 
+Documents lus : .pdf et .txt du dossier du corpus, et .md dont le nom commence par
+deux chiffres (fiches rédigées en Markdown). Un .md est découpé par section « ## » :
+une section joue le rôle d'une page, et son titre est stocké pour la citation.
+
 Usage :
     python ingest.py --corpus ../docs/private --db rag.sqlite
     python ingest.py --max-words 250 --overlap 30 --db rag_250.sqlite   # passages plus courts
@@ -15,16 +19,18 @@ import sqlite3
 import time
 from pathlib import Path
 
-from docling.datamodel.base_models import InputFormat
-from docling.datamodel.pipeline_options import PdfPipelineOptions
-from docling.document_converter import DocumentConverter, PdfFormatOption
-from docling_core.types.doc import DocItemLabel, TableItem
+# Docling n'est importé que s'il faut convertir un PDF absent du cache :
+# les .md, les .txt et les PDF déjà en cache s'indexent sans lui.
 
 MAX_WORDS = 500   # taille maximale d'un passage (modifiable avec --max-words)
 OVERLAP = 50      # mots repris d'un passage au suivant quand une page est coupée
 
 
-def build_converter() -> DocumentConverter:
+def build_converter():
+    from docling.datamodel.base_models import InputFormat
+    from docling.datamodel.pipeline_options import PdfPipelineOptions
+    from docling.document_converter import DocumentConverter, PdfFormatOption
+
     # Tous les PDF du corpus ont une couche texte : pas besoin d'OCR.
     opts = PdfPipelineOptions(do_ocr=False, do_table_structure=True)
     return DocumentConverter(
@@ -32,13 +38,21 @@ def build_converter() -> DocumentConverter:
     )
 
 
-def pdf_pages(converter: DocumentConverter, pdf: Path, cache_dir: Path) -> dict[int, list[str]]:
+_converter = None
+
+
+def pdf_pages(pdf: Path, cache_dir: Path) -> dict[int, list[str]]:
     """Renvoie {numéro de page PDF: [blocs de texte]} ; met le résultat en cache."""
     cache = cache_dir / (pdf.stem + ".pages.json")
     if cache.exists():
         return {int(k): v for k, v in json.loads(cache.read_text(encoding="utf-8")).items()}
 
-    doc = converter.convert(pdf).document
+    from docling_core.types.doc import DocItemLabel, TableItem
+
+    global _converter
+    if _converter is None:
+        _converter = build_converter()
+    doc = _converter.convert(pdf).document
     pages: dict[int, list[str]] = {}
     for item, _level in doc.iterate_items():
         if not getattr(item, "prov", None):
@@ -64,6 +78,39 @@ def txt_pages(path: Path) -> dict[int, list[str]]:
     """Les pages web enregistrées en .txt comptent comme une seule page."""
     blocks = [b.strip() for b in path.read_text(encoding="utf-8").split("\n") if b.strip()]
     return {1: blocks}
+
+
+def md_sections(path: Path) -> tuple[dict[int, list[str]], dict[int, str]]:
+    """Découpe un .md en sections « ## ». Renvoie ({n° de section: blocs}, {n°: titre}).
+
+    La section 1 est l'en-tête du document. Le bloc d'en-tête YAML est retiré, sauf le titre.
+    """
+    text = path.read_text(encoding="utf-8")
+    meta = {}
+    if text.startswith("---"):
+        _, front, text = text.split("---", 2)
+        for line in front.splitlines():
+            if ":" in line:
+                k, v = line.split(":", 1)
+                meta[k.strip()] = v.strip().strip('"')
+    doc_title = meta.get("titre", path.stem)
+    sections: dict[int, list[str]] = {1: []}
+    titles: dict[int, str] = {1: doc_title}
+    n = 1
+    for line in text.splitlines():
+        if line.startswith("## "):
+            n += 1
+            titles[n] = line[3:].strip()
+            sections[n] = []
+            continue
+        if line.startswith("# "):
+            continue  # titre du document, déjà dans titles[1]
+        if line.strip():
+            sections[n].append(line.strip().lstrip("#").strip() if line.startswith("###") else line.strip())
+    # Chaque passage rappelle le document et la section : utile à BM25 et à la citation.
+    blocks = {k: [f"## {doc_title} — {titles[k]}" if k > 1 else f"## {doc_title}"] + v
+              for k, v in sections.items() if v}
+    return blocks, {k: titles[k] for k in blocks}
 
 
 def chunk_page(blocks: list[str], heading: str, max_words: int = MAX_WORDS,
@@ -108,8 +155,9 @@ def create_db(path: Path) -> sqlite3.Connection:
         CREATE TABLE passages (
             id INTEGER PRIMARY KEY,
             doc TEXT NOT NULL,      -- nom du fichier source
-            page INTEGER NOT NULL,  -- page dans le fichier PDF (1 = première)
+            page INTEGER NOT NULL,  -- page dans le fichier PDF (1 = première), ou n° de section d'un .md
             chunk INTEGER NOT NULL, -- rang du passage dans la page
+            section TEXT NOT NULL DEFAULT '', -- titre de section (.md), vide pour les PDF
             text TEXT NOT NULL
         );
         -- Index plein texte ; remove_diacritics pour que « equilibrage » trouve « équilibrage ».
@@ -132,24 +180,36 @@ def main() -> None:
     args = ap.parse_args()
 
     args.cache.mkdir(exist_ok=True)
-    files = sorted(p for p in args.corpus.iterdir() if p.suffix.lower() in (".pdf", ".txt"))
-    converter = build_converter()
+    files = sorted(
+        p for p in args.corpus.iterdir()
+        if p.suffix.lower() in (".pdf", ".txt") or (p.suffix.lower() == ".md" and re.match(r"\d\d_", p.name))
+    )
     con = create_db(args.db)
 
     for f in files:
         t0 = time.time()
-        pages = pdf_pages(converter, f, args.cache) if f.suffix.lower() == ".pdf" else txt_pages(f)
+        suffix = f.suffix.lower()
+        titles: dict[int, str] = {}
+        if suffix == ".pdf":
+            pages = pdf_pages(f, args.cache)
+        elif suffix == ".md":
+            pages, titles = md_sections(f)
+        else:
+            pages = txt_pages(f)
         heading, n = "", 0
         for page in sorted(pages):
+            if suffix == ".md":
+                heading = ""  # une section .md ne reprend pas le titre de la précédente
             passages, heading = chunk_page(pages[page], heading, args.max_words, args.overlap)
             for i, text in enumerate(passages):
                 con.execute(
-                    "INSERT INTO passages (doc, page, chunk, text) VALUES (?, ?, ?, ?)",
-                    (f.name, page, i, text),
+                    "INSERT INTO passages (doc, page, chunk, section, text) VALUES (?, ?, ?, ?, ?)",
+                    (f.name, page, i, titles.get(page, ""), text),
                 )
                 n += 1
         con.commit()
-        print(f"{f.name}: {len(pages)} pages, {n} passages ({time.time() - t0:.0f} s)")
+        unit = "sections" if suffix == ".md" else "pages"
+        print(f"{f.name}: {len(pages)} {unit}, {n} passages ({time.time() - t0:.0f} s)")
 
     con.execute("INSERT INTO passages_fts(passages_fts) VALUES ('rebuild')")
     con.commit()

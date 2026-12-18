@@ -10,6 +10,7 @@ data/processed/
 !data/samples/**
 !tests/fixtures/**
 !apps/knowledge/rag/eval/*.csv
+!apps/knowledge/incidents/*.csv
 
 # Documents de connaissance confidentiels
 apps/knowledge/docs/private/
