@@ -9,7 +9,7 @@ Tous les PDF téléchargés sont des **PDF texte** (couche texte vérifiée page
 
 **Le RAG n'indexe que des documents en français : documents publics n°10 à 13 et documents internes n°20 et suivants.** Les documents de StorkMind n'arriveront pas : le corpus est donc constitué de documents publics en français, complétés par des documents internes rédigés par l'équipe (voir ci-dessous).
 
-**Documents internes (n° 20 et suivants)** : rédigés par l'équipe, synthétiques (incidents et réglages inventés, aucune donnée StorkMind ou ICAM), sans mention « fictif » dans les PDF. Sources et générateur dans `docs/internes/` (voir `docs/internes/MAINTENANCE.md`) ; les PDF sont générés dans `docs/private/`. Révision A (16/12/2026), à réécrire : n° 20 NT-DIAG-01 règles de diagnostic (R-01 à R-12), n° 21 REG-INC-01 registre de 18 incidents, n° 22 MO-BAL-01 procédure balourd.
+**Documents internes (n° 20 à 28)** : rédigés par l'équipe, synthétiques (site, incidents, réglages et mesures inventés, aucune donnée StorkMind ou ICAM ; valeurs de plaque du moteur = valeurs de travail), sans mention « fictif » dans les PDF. Générés depuis une source unique (`docs/internes/donnees/referentiel.yaml`) avec 35 figures ; voir `docs/internes/MAINTENANCE.md`. n° 20 NT-DIAG-01 Rév. B (règles du banc, en vigueur), 21 REG-INC-01 (registre, 18 fiches), 22 MO-BAL-01 (équilibrage), 23 MAN-BANC-01 (manuel du banc), 24 GCQ-L1-01 (gamme de contrôle qualité), 25 RAP-FIA-2026-11 (rapport de fiabilité) ; pièges : 26 NT-DIAG-01 Rév. A (annulée), 27 NT-DIAG-02 (convoyeurs, distracteur), 28 RI-2026-047 (rapport **scanné**, sans couche texte : demande l'OCR). Jeu de test : `rag/eval/questions_test_v2.csv` (32 questions).
 
 Les n°1 à 9, en anglais, ne sont plus indexés. Ils restent en référence dans `docs/private/_anglais/`, un sous-dossier que `ingest.py` ne lit pas.
 
@@ -75,7 +75,7 @@ Le document le plus riche pour les seuils et les procédures. Ne pas tout indexe
 - **Questions possibles** : « Comment est calculé le courant RMS ? » ; « Quelle incertitude sur la mesure de courant ? ».
 
 ## Points d'attention pour l'ingestion (Docling)
-- **Pas d'OCR** : tous les documents ont une couche texte.
+- **OCR** : tous les documents publics ont une couche texte ; seul le document interne n° 28 (scanné) demande l'OCR.
 - **Tableaux** : activer l'extraction de tableaux de Docling (TableFormer). Le tableau 10-5 de la NASA (zones ISO) est mal rendu en texte brut : les lettres A-D sont décalées par rapport aux seuils. Le vérifier à la main après conversion, ou le saisir comme **règle versionnée** dans la base de règles plutôt que de compter sur le découpage.
 - **Pagination** : pour WEG, NASA et DOE, la page imprimée diffère de la page PDF. Stocker les deux dans les métadonnées des passages (`page_pdf`, `page_label`) pour que les citations soient vérifiables.
 - **Langue** : **le corpus final sera entièrement en français.** Les documents de cet inventaire, en anglais, forment un corpus de développement provisoire. Tant qu'on l'utilise, BM25 seul rate les correspondances français → anglais. Pour le corpus final, il faudra des embeddings qui gèrent bien le français et une racinisation française pour BM25 (FTS5 n'en propose pas).

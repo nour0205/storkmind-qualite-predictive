@@ -1,15 +1,16 @@
-# DOCUMENT FICTIF / POC — Règles de diagnostic signaux → cause → action
-# Version machine des règles décrites dans docs/internes/20_REGLES_diagnostic_banc.md (même identifiants, même version).
+# Règles de diagnostic signaux → cause → action (données synthétiques de l'équipe, voir docs/internes/MAINTENANCE.md)
+# Version machine de la note NT-DIAG-01 Rév. B (banc), document 20. Les seuils viennent de
+# docs/internes/donnees/referentiel.yaml (jeu banc_B) : build_pdf.py vérifie qu'ils sont identiques.
 # Lue par la brique règles (rules/regles.py). Le LLM ne détecte rien : il cite la règle déclenchée.
-# Toute valeur marquée "POC" est un réglage de départ fictif, à recalibrer sur les données du banc.
 
 meta:
   doc_id: 20_REGLES_diagnostic_banc
-  version: "1.0"
-  date: "2026-12-16"
-  statut: "Document fictif / POC — non validé par StorkMind ni par l'ICAM"
-  machine: "Motoréducteur SEW WF20 DR63M4 (banc ICAM) et motoréducteurs fictifs identiques MR-L1-01..03"
-  classe_iso_10816: "I"   # DÉDUIT : moteur taille 63 << 15 kW ; puissance de plaque À RELEVER
+  numero: NT-DIAG-01
+  revision: "B"
+  date: "2026-12-18"
+  statut: "Données synthétiques de l'équipe projet"
+  machine: "Motoréducteur SEW WF20 DR63M4 du banc BANC-ICAM-01 (convoyeurs MR-L1 : NT-DIAG-02, document 27)"
+  classe_iso_10816: "I"   # moteur 0,25 kW (valeur de travail du référentiel) << 15 kW
   fenetre: "10 s, recouvrement 50 %"
   confirmation: "une règle de détection n'est active qu'après 2 fenêtres consécutives"
 
@@ -43,12 +44,12 @@ derivees:
   d_t:     "t_carc - ref_t"
 
 constantes:
-  seuil_anomalie: 0.80          # POC, fixé par la brique ML
-  alerte_relative_mm_s: 0.45    # WEG p.60 : 25 % de la limite haute de zone B (1,8 mm/s, classe I)
-  alerte_plafond_mm_s: 2.25     # WEG p.60 : alarme <= 1,25 x limite haute de B (1,25 x 1,8)
-  arret_mm_s: 5.6               # WEG p.60 : arrêt au-delà de 1,25 x limite haute de C (1,25 x 4,5)
+  seuil_anomalie: 0.80          # NT-DIAG-01 Rév. B § 7.3 (R-12)
+  alerte_relative_mm_s: 0.45    # NT-DIAG-01 Rév. B § 5.2, réglage site
+  alerte_plafond_mm_s: 2.25     # NT-DIAG-01 § 5.2 : 1,25 x limite haute de B (1,8)
+  arret_mm_s: 5.6               # NT-DIAG-01 § 5.1 : arrêt immédiat
 
-# Règle R-01 : classification ISO 10816-1 classe I (NASA tableau 10-5)
+# Règle R-01 : classification ISO 10816-1 classe I (NT-DIAG-01 § 5.1)
 zones_iso_classe_I:
   - {zone: A, max: 0.71, etat: "Bon"}
   - {zone: B, max: 1.8,  etat: "Satisfaisant"}
@@ -69,9 +70,8 @@ regles:
       C: "Fonctionnement limité : planifier une intervention, chercher la cause (R-03 à R-09)"
       D: "Arrêt contrôlé et recherche de cause ; arrêt immédiat si vib_max >= 5,6 mm/s"
     sources:
-      - {doc: 02_NASA_RCM_Guide_2008.pdf, page: 161, ref: "tableau 10-5, zones ISO 10816-1"}
-      - {doc: 02_NASA_RCM_Guide_2008.pdf, page: 162, ref: "tableaux 10-6 et 10-7, classes"}
-      - {doc: 01_WEG_moteurs_IOM_50033244_EN_p1-79.pdf, page: 60, ref: "§ 7.2.2, arrêt à 1,25 x limite de C"}
+      - {doc: 20_REGLES_diagnostic_banc.pdf, ref: "§ 5.1, zones ISO 10816-1 classe I"}
+      - {doc: 10_WEG_moteurs_IOM_50033244_FR.pdf, page: 42, ref: "§ 7.2.1, tableau 7.5 (CEI 60034-14, à vide)"}
 
   - id: R-02
     version: "1.0"
@@ -81,7 +81,7 @@ regles:
     cause: "Dérive vibratoire à expliquer (voir R-03, R-04, R-05, R-09)"
     action: "Ouvrir une alerte, chercher la règle de cause, comparer au dernier incident du même équipement"
     sources:
-      - {doc: 01_WEG_moteurs_IOM_50033244_EN_p1-79.pdf, page: 60, ref: "§ 7.2.2, alarme = référence + 25 % de la limite haute de B, <= 1,25 x B"}
+      - {doc: 20_REGLES_diagnostic_banc.pdf, ref: "§ 5.2, alerte relative"}
 
   - id: R-03
     version: "1.0"
@@ -98,13 +98,12 @@ regles:
       objectif 1X <= 0,66 mm/s crête et retour en zone A/B ; arrêt si zone D
     seuils_poc: ["ax_rad < 0.5", "|r_i| < 5 %", "dt_10min < 2 °C", "ratio_1x >= 0.6"]
     sources:
-      - {doc: 02_NASA_RCM_Guide_2008.pdf, page: 158, ref: "§ 10.1.7.3 : 1X pour le balourd"}
-      - {doc: 02_NASA_RCM_Guide_2008.pdf, page: 159, ref: "tableau 10-1, limite 1X en bande étroite"}
-      - {doc: 01_WEG_moteurs_IOM_50033244_EN_p1-79.pdf, page: 79, ref: "dépannage : composants déséquilibrés -> rééquilibrer"}
-      - {doc: 01_WEG_moteurs_IOM_50033244_EN_p1-79.pdf, page: 35, ref: "§ 6.3, équilibrage avec demi-clavette"}
-      - {doc: 03_DOE_FEMP_OM_Guide_Ch6_Predictive.pdf, page: 27, ref: "§ 6.5.3, défauts détectables : unbalance"}
-      - {doc: 06_MDPI_Unbalance_IM_2023.pdf, page: 3, ref: "§ 2.1, U = m x r"}
-      - {doc: 10_FICHE_moteur_banc_ICAM_SEW_WF20_DR63M4.md, section: "6", ref: "SEW p.262 : défauts d'équilibrage"}
+      - {doc: 20_REGLES_diagnostic_banc.pdf, ref: "§ 6.1"}
+      - {doc: 10_WEG_moteurs_IOM_50033244_FR.pdf, page: 54, ref: "dépannage : composants non équilibrés -> rééquilibrer"}
+      - {doc: 10_WEG_moteurs_IOM_50033244_FR.pdf, page: 25, ref: "§ 6.3, équilibrage avec demi-clavette"}
+      - {doc: 13_Eduscol_TP_analyse_vibratoire_balourd_FR.pdf, page: 9, ref: "tableau des avaries : balourd 1 x RPM radial"}
+      - {doc: 11_LeroySomer_moteurs_LS_4850_FR.pdf, page: 17, ref: "maintenance préventive : balourds"}
+      - {doc: 22_PROCEDURE_balourd_banc.pdf, ref: "MO-BAL-01, § 8"}
 
   - id: R-04
     version: "1.0"
@@ -112,13 +111,13 @@ regles:
     type: cause
     condition: "R-02 and (ax_rad >= 0.5 or (ratio_2x is not None and ratio_2x >= 0.3))"
     cause: "Désalignement moteur / machine entraînée, accouplement, base mal nivelée"
-    action: "Arrêter, consigner, contrôler l'alignement au comparateur (excentricité <= 0,03 mm sur un tour) ou au laser ; tolérances NASA tableau 5-3"
+    action: "Arrêter, consigner, contrôler l'alignement au comparateur (excentricité <= 0,03 mm sur un tour) ou au laser (WEG FR p.28)"
     seuils_poc: ["ax_rad >= 0.5", "ratio_2x >= 0.3"]
     sources:
-      - {doc: 02_NASA_RCM_Guide_2008.pdf, page: 158, ref: "§ 10.1.7.3 : 2X pour le désalignement"}
-      - {doc: 04_DOE_Motor_Sourcebook_2008.pdf, page: 79, ref: "désalignement -> vibrations radiales et axiales excessives"}
-      - {doc: 01_WEG_moteurs_IOM_50033244_EN_p1-79.pdf, page: 37, ref: "§ 6.6, excentricité max. 0,03 mm"}
-      - {doc: 02_NASA_RCM_Guide_2008.pdf, page: 60, ref: "tableau 5-3, tolérances d'alignement"}
+      - {doc: 20_REGLES_diagnostic_banc.pdf, ref: "§ 6.2"}
+      - {doc: 10_WEG_moteurs_IOM_50033244_FR.pdf, page: 28, ref: "§ 6.6, excentricité max. 0,03 mm"}
+      - {doc: 10_WEG_moteurs_IOM_50033244_FR.pdf, page: 54, ref: "dépannage : désalignement / base non nivelée"}
+      - {doc: 13_Eduscol_TP_analyse_vibratoire_balourd_FR.pdf, page: 9, ref: "désalignement 2 x RPM axial et radial"}
 
   - id: R-05
     version: "1.0"
@@ -130,9 +129,10 @@ regles:
     limite: "Les fréquences de défaut de roulement sont hors de la bande du MPU6050 et de la cadence Arduino : détection tardive seulement"
     seuils_poc: ["d_t >= 8 °C", "d_vib >= 0,3 mm/s", "r_i < 10 %"]
     sources:
-      - {doc: 01_WEG_moteurs_IOM_50033244_EN_p1-79.pdf, page: 79, ref: "échauffement roulement : graisse, roulements endommagés"}
-      - {doc: 02_NASA_RCM_Guide_2008.pdf, page: 63, ref: "roulements victimes des surcharges, balourds, désalignements"}
-      - {doc: 10_FICHE_moteur_banc_ICAM_SEW_WF20_DR63M4.md, section: "4", ref: "SEW p.253-255, roulements non regraissables"}
+      - {doc: 20_REGLES_diagnostic_banc.pdf, ref: "§ 6.3"}
+      - {doc: 10_WEG_moteurs_IOM_50033244_FR.pdf, page: 54, ref: "dépannage : paliers endommagés"}
+      - {doc: 10_WEG_moteurs_IOM_50033244_FR.pdf, page: 33, ref: "tableau 6.5, palier : alarme 110 °C, déclenchement 120 °C"}
+      - {doc: 11_LeroySomer_moteurs_LS_4850_FR.pdf, page: 16, ref: "paliers et roulements"}
 
   - id: R-06
     version: "1.0"
@@ -143,8 +143,8 @@ regles:
     action: "Mesurer le courant, vérifier l'application et réduire la charge ; comparer au courant nominal de plaque (À RELEVER)"
     seuils_poc: ["r_i >= 15 %", "d_t >= 8 °C"]
     sources:
-      - {doc: 01_WEG_moteurs_IOM_50033244_EN_p1-79.pdf, page: 79, ref: "surchauffe : surcharge -> mesurer le courant, réduire la charge"}
-      - {doc: 10_FICHE_moteur_banc_ICAM_SEW_WF20_DR63M4.md, section: "6", ref: "SEW p.261 : moteur trop chaud -> surcharge"}
+      - {doc: 20_REGLES_diagnostic_banc.pdf, ref: "§ 6.4"}
+      - {doc: 10_WEG_moteurs_IOM_50033244_FR.pdf, page: 54, ref: "surchauffe : surcharge -> mesurer le courant, réduire la charge"}
 
   - id: R-07
     version: "1.0"
@@ -154,8 +154,9 @@ regles:
     cause: "Couloirs de ventilation ou capot encrassés, ventilateur abîmé, température ambiante élevée"
     action: "Nettoyer entrée d'air, ailettes et capot de ventilateur ; vérifier la distance aux parois et la température ambiante (-20 à +40 °C)"
     sources:
-      - {doc: 01_WEG_moteurs_IOM_50033244_EN_p1-79.pdf, page: 79, ref: "surchauffe : refroidissement insuffisant"}
-      - {doc: 10_FICHE_moteur_banc_ICAM_SEW_WF20_DR63M4.md, section: "6", ref: "SEW p.261 : ventilation insuffisante, ambiante trop élevée"}
+      - {doc: 20_REGLES_diagnostic_banc.pdf, ref: "§ 6.5"}
+      - {doc: 10_WEG_moteurs_IOM_50033244_FR.pdf, page: 54, ref: "surchauffe : refroidissement insuffisant"}
+      - {doc: 10_WEG_moteurs_IOM_50033244_FR.pdf, page: 42, ref: "température ambiante -20 à +40 °C"}
 
   - id: R-08
     version: "1.0"
@@ -166,8 +167,9 @@ regles:
     action: "Arrêter, consigner, contrôler fusibles, raccordements et serrage de la plaque à bornes (1,6 N·m sur DR63), tension réseau"
     seuils_poc: ["r_i >= 40 %", "i_rms < 0,05 A moteur tournant"]
     sources:
-      - {doc: 01_WEG_moteurs_IOM_50033244_EN_p1-79.pdf, page: 79, ref: "surchauffe : alimentation interrompue, déséquilibre de tension"}
-      - {doc: 10_FICHE_moteur_banc_ICAM_SEW_WF20_DR63M4.md, section: "6", ref: "SEW p.261 : une phase manquante"}
+      - {doc: 20_REGLES_diagnostic_banc.pdf, ref: "§ 6.6"}
+      - {doc: 10_WEG_moteurs_IOM_50033244_FR.pdf, page: 55, ref: "surchauffe : déséquilibre de tension, défaut de phase"}
+      - {doc: 11_LeroySomer_moteurs_LS_4850_FR.pdf, page: 18, ref: "guide de dépannage"}
 
   - id: R-09
     version: "1.0"
@@ -178,9 +180,8 @@ regles:
     action: "Arrêter, consigner, resserrer aux couples prescrits (montage moteur/réducteur M6 : 12 N·m) ; vérifier le support"
     seuils_poc: ["saut_vib >= 0,5 mm/s d'une fenêtre à la suivante"]
     sources:
-      - {doc: 01_WEG_moteurs_IOM_50033244_EN_p1-79.pdf, page: 79, ref: "bruit anormal : boulons desserrés -> resserrer"}
-      - {doc: 02_NASA_RCM_Guide_2008.pdf, page: 158, ref: "NX : jeu mécanique"}
-      - {doc: 03_DOE_FEMP_OM_Guide_Ch6_Predictive.pdf, page: 27, ref: "mechanical looseness"}
+      - {doc: 20_REGLES_diagnostic_banc.pdf, ref: "§ 6.7"}
+      - {doc: 10_WEG_moteurs_IOM_50033244_FR.pdf, page: 54, ref: "bruit anormal : boulons desserrés -> resserrer"}
 
   - id: R-10
     version: "1.0"
@@ -193,8 +194,8 @@ regles:
     cause: "Capteur décollé ou figé, saturation de l'accéléromètre, sonde PT100 coupée ou en court-circuit, trou d'acquisition"
     action: "Ne pas diagnostiquer ; vérifier fixation et câblage du capteur, plage MPU6050, défauts MAX31865, carte SD"
     sources:
-      - {doc: 08_MAX31865_datasheet.pdf, page: 22, ref: "détection de défauts RTD 2 fils"}
-      - {doc: 11_FICHE_capteurs_chaine_acquisition_banc_ICAM.md, section: "2", ref: "plages MPU6050, fixation du capteur"}
+      - {doc: 20_REGLES_diagnostic_banc.pdf, ref: "§ 7.1"}
+      - {doc: 23_MANUEL_banc_essai.pdf, ref: "MAN-BANC-01, § 8 dépannage de la chaîne de mesure"}
 
   - id: R-11
     version: "1.0"
@@ -205,7 +206,8 @@ regles:
     cause: "La PT100 de contact met 8 à 10 min à suivre un changement de régime"
     action: "Ignorer la température et les règles R-05, R-06, R-07 pendant 10 min ; les règles vibratoires restent valables après 1 min"
     sources:
-      - {doc: 11_FICHE_capteurs_chaine_acquisition_banc_ICAM.md, section: "4", ref: "latence 8-10 min (ICAM 09/12)"}
+      - {doc: 20_REGLES_diagnostic_banc.pdf, ref: "§ 7.2"}
+      - {doc: 23_MANUEL_banc_essai.pdf, ref: "MAN-BANC-01, § 3 : latence PT100 8 à 10 min"}
 
   - id: R-12
     version: "1.0"
@@ -216,3 +218,5 @@ regles:
     cause: "Non déterminée : le corpus ne permet pas de conclure"
     action: "Le LLM répond « preuves insuffisantes » ; escalade vers l'ingénieur ; vérifier un changement de produit, de charge ou de référence"
     sources: []
+    sources:
+      - {doc: 20_REGLES_diagnostic_banc.pdf, ref: "§ 7.3"}

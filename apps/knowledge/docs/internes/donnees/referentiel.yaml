@@ -1,0 +1,389 @@
+# Référentiel unique des documents internes (n° 20 et suivants)
+# ---------------------------------------------------------------
+# Toutes les valeurs citées dans les documents internes, leurs tableaux et leurs figures viennent
+# de ce fichier. On ne recopie jamais une valeur à la main dans un .md : on la lit ici.
+# Données synthétiques rédigées par l'équipe projet (voir ../MAINTENANCE.md). Les valeurs de
+# plaque du moteur sont des valeurs de travail : la plaque réelle du banc n'a pas encore été relevée.
+
+site:
+  nom: Site de production de Strasbourg-Meinau
+  ligne: ligne de conditionnement L1
+  service_maintenance: Service maintenance
+  service_methodes: Méthodes maintenance
+  service_qualite: Service qualité
+
+# Personnes (rôles fictifs, initiales seulement dans les fiches)
+personnes:
+  methodes: {nom: "L. Fischer", role: "Responsable méthodes maintenance"}
+  maintenance: {nom: "K. Haddad", role: "Responsable maintenance"}
+  qualite: {nom: "S. Muller", role: "Responsable qualité"}
+  technicien_1: {nom: "T. Weber", initiales: "TW", role: "Technicien de maintenance"}
+  technicien_2: {nom: "A. Benali", initiales: "AB", role: "Technicien de maintenance"}
+  technicien_banc: {nom: "C. Roth", initiales: "CR", role: "Technicien du banc d'essai"}
+
+# ----------------------------------------------------------------------------------------------
+# Matériel
+# ----------------------------------------------------------------------------------------------
+moteur:
+  constructeur: SEW-EURODRIVE
+  designation: WF20 DR63M4
+  type_reducteur: "Réducteur à vis sans fin SPIROPLAN® W, taille 20, exécution à bride"
+  type_moteur: "Moteur asynchrone triphasé DR, taille 63, longueur M, 4 pôles"
+  numero_serie_banc: "05.1195625502.0002.07"
+  annee: 2007
+  puissance_kw: 0.25
+  tension: "230 Δ / 400 Y V"
+  frequence_hz: 50
+  courant_400v_a: 0.86
+  courant_230v_a: 1.49
+  vitesse_tr_min: 1350
+  cos_phi: 0.70
+  rendement_pct: 60
+  indice_protection: IP54
+  classe_isolation: F
+  service: S1
+  rapport_i: 6.57
+  vitesse_sortie_tr_min: 205
+  couple_sortie_nm: 7.0
+  masse_kg: 6.3
+  roulement_A: "6303-2Z-C3"
+  roulement_B: "6203-2Z-C3"
+  graisse: "Graissés à vie (roulements fermés 2Z, non regraissables)"
+  couple_plaque_bornes_nm: 1.6
+  couple_bride_m6_nm: 12
+  temperature_ambiante: "-20 à +40 °C"
+  frequence_1x_moteur_hz: 22.5
+  frequence_1x_sortie_hz: 3.42
+  frequence_2x_moteur_hz: 45.0
+
+equipements:
+  - {repere: BANC-ICAM-01, designation: "Banc d'essai instrumenté", installation: "Banc d'essai, atelier maintenance", charge: "Frein à poudre réglable sur l'arbre de sortie, disque d'essai de 12 trous", notes: NT-DIAG-01}
+  - {repere: MR-L1-01, designation: "Convoyeur d'entrée", installation: "Ligne L1, entrée des cartons à plat", charge: "Convoyeur à bande, poulie motrice Ø 80 mm", notes: NT-DIAG-02}
+  - {repere: MR-L1-02, designation: "Convoyeur de fermeture", installation: "Ligne L1, poste de collage et de fermeture", charge: "Plateau d'entraînement Ø 160 mm", notes: NT-DIAG-02}
+  - {repere: MR-L1-03, designation: "Convoyeur de sortie", installation: "Ligne L1, sortie vers la palettisation", charge: "Convoyeur à rouleaux, poulie Ø 80 mm", notes: NT-DIAG-02}
+
+reference_exploitation:
+  a_vide: {vib: 0.60, courant: 0.52, temperature: 33}
+  en_charge: {vib: 0.85, courant: 0.78, temperature: 41}
+
+capteurs:
+  - {repere: S1, grandeur: "Vibration (accélération 3 axes)", modele: "Joy-IT SEN-MPU6050 (InvenSense MPU-6050)", liaison: "I2C, adresse 0x68", plage: "±2 g (réglable ±4, ±8, ±16 g)", resolution: "16 bits, 61 µg par pas à ±2 g", cadence: "200 éch./s", fixation: "Collé à la cyanoacrylate sur la bride côté A, axe X radial horizontal, axe Y radial vertical, axe Z axial"}
+  - {repere: S2, grandeur: "Température de carcasse", modele: "Sonde PT100 de contact 2 fils + convertisseur MAX31865", liaison: "SPI, CS sur D10", plage: "-50 à +150 °C", resolution: "0,03 °C (15 bits)", cadence: "1 éch./s", fixation: "Plaquée sous collier sur la carcasse, côté A, pâte thermique"}
+  - {repere: S3, grandeur: "Courant d'une phase", modele: "Pince DFRobot Gravity SEN0287 (5 A AC)", liaison: "Analogique A1", plage: "0 à 5 A AC", resolution: "±1 % (sonde), ±4 % (module)", cadence: "1 valeur efficace par seconde (calculée sur 20 périodes)", fixation: "Sur la phase L1 en sortie du disjoncteur moteur"}
+
+acquisition:
+  carte: Arduino Mega 2560
+  stockage: "Module carte microSD (SPI, CS sur D53), fichiers CSV horodatés"
+  cadence_vibration_hz: 200
+  filtre_dlpf_hz: 44
+  bande_utile_hz: "2 à 44"
+  fenetre_s: 10
+  recouvrement_pct: 50
+  liaison_pc: "USB série 230 400 bauds, une ligne JSON par fenêtre"
+  colonnes_csv:
+    - {nom: observed_at, unite: "ISO 8601", description: "Horodatage de fin de fenêtre"}
+    - {nom: vibration_mm_s, unite: "mm/s RMS", description: "Vitesse vibratoire efficace, maximum des deux axes radiaux"}
+    - {nom: vib_ax_mm_s, unite: "mm/s RMS", description: "Vitesse vibratoire efficace axiale"}
+    - {nom: current_a, unite: "A", description: "Courant efficace de la phase L1"}
+    - {nom: temperature_c, unite: "°C", description: "Température de carcasse"}
+    - {nom: acc_max_g, unite: "g", description: "Accélération maximale de la fenêtre"}
+    - {nom: regime, unite: "—", description: "a_vide, en_charge ou transitoire (saisi par l'opérateur)"}
+  broches:
+    - {broche: "20 (SDA) / 21 (SCL)", signal: "I2C", capteur: "MPU6050 (S1)"}
+    - {broche: "50 / 51 / 52", signal: "SPI MISO / MOSI / SCK", capteur: "MAX31865 (S2) et carte microSD"}
+    - {broche: "10", signal: "CS", capteur: "MAX31865 (S2)"}
+    - {broche: "53", signal: "CS", capteur: "Carte microSD"}
+    - {broche: "A1", signal: "Analogique 0-3 V", capteur: "SEN0287 (S3)"}
+    - {broche: "5V / GND", signal: "Alimentation", capteur: "Tous les modules"}
+    - {broche: "7", signal: "Entrée numérique", capteur: "Bouton de marquage d'événement"}
+
+# Pièces de la vue éclatée (repères du manuel du banc)
+eclate:
+  - {rep: 1, piece: "Carcasse moteur avec stator bobiné"}
+  - {rep: 2, piece: "Rotor à cage et arbre moteur"}
+  - {rep: 3, piece: "Roulement côté A, 6303-2Z-C3"}
+  - {rep: 4, piece: "Roulement côté B, 6203-2Z-C3"}
+  - {rep: 5, piece: "Ventilateur"}
+  - {rep: 6, piece: "Capot de ventilateur"}
+  - {rep: 7, piece: "Boîte à bornes"}
+  - {rep: 8, piece: "Bride de liaison moteur / réducteur, 4 vis M6"}
+  - {rep: 9, piece: "Vis sans fin"}
+  - {rep: 10, piece: "Roue et arbre de sortie creux"}
+  - {rep: 11, piece: "Disque d'essai (banc) ou plateau / poulie (convoyeurs)"}
+
+maintenance_niveau1:
+  - {operation: "Contrôle visuel : fuites, fixations, câbles", frequence: "Hebdomadaire", duree_min: 5, intervenant: "Opérateur"}
+  - {operation: "Nettoyage du capot de ventilateur et des ailettes", frequence: "Mensuelle", duree_min: 10, intervenant: "Opérateur"}
+  - {operation: "Contrôle du collage du capteur de vibration", frequence: "Mensuelle", duree_min: 5, intervenant: "Technicien du banc"}
+  - {operation: "Resserrage des vis de bride (M6, 12 N·m)", frequence: "Trimestrielle", duree_min: 15, intervenant: "Technicien de maintenance"}
+  - {operation: "Contrôle de la plaque à bornes (1,6 N·m) et de l'isolement (≥ 5 MΩ sous 500 V)", frequence: "Annuelle", duree_min: 30, intervenant: "Électricien habilité"}
+  - {operation: "Session de référence à vide et en charge", frequence: "Après toute intervention", duree_min: 45, intervenant: "Technicien du banc"}
+
+depannage:
+  - {symptome: "Les trois vitesses vibratoires sont presque nulles, moteur en marche", verification: "Collage du MPU6050, câble I2C, adresse 0x68 vue au démarrage", renvoi: "R-10"}
+  - {symptome: "acc_max_g égal à la pleine échelle", verification: "Choc sur le banc, objet posé sur le carter ; plage ±2 g trop faible", renvoi: "R-10"}
+  - {symptome: "Température aberrante (< -10 °C ou > 150 °C)", verification: "Sonde PT100 coupée ou en court-circuit : registre de défauts du MAX31865", renvoi: "R-10"}
+  - {symptome: "Trous dans l'horodatage", verification: "Carte microSD pleine ou mal insérée, alimentation de l'Arduino", renvoi: "R-10"}
+  - {symptome: "Courant mesuré quasi nul, moteur en rotation", verification: "Position de la pince sur la phase L1, raccordement A1, puis défaut d'alimentation réel", renvoi: "R-08"}
+  - {symptome: "Température qui monte pendant 10 min après le démarrage", verification: "Normal : latence de la sonde de contact (8 à 10 min)", renvoi: "R-11"}
+
+# ----------------------------------------------------------------------------------------------
+# Documentation publique citée (pages = pages du fichier PDF)
+# ----------------------------------------------------------------------------------------------
+docs_publics:
+  weg:
+    fichier: 10_WEG_moteurs_IOM_50033244_FR.pdf
+    titre: "WEG, Manuel d'installation, d'utilisation et de maintenance de moteurs électriques, doc. 50069265 (06/2021)"
+    pages: {equilibrage: "25-26", alignement: 28, temperatures_paliers: 33, sondes: 33, tension: 41, vibrations: 42, inspection: 43, graissage: 47, depannage: 54, isolement: 21}
+  leroy:
+    fichier: 11_LeroySomer_moteurs_LS_4850_FR.pdf
+    titre: "Nidec Leroy-Somer, Moteurs asynchrones triphasés LS/LSES — Installation et mise en service, réf. 4850"
+    pages: {isolement: 6, equilibrage: 8, alignement: 9, paliers: 16, maintenance_preventive: 17, depannage: 18}
+  abb:
+    fichier: 12_ABB_Guide_Moteurs_BT_2019_FR.pdf
+    titre: "ABB, Moteurs basse tension — Guide Moteurs, 4e édition (2019)"
+    pages: {tension: 26, equilibrage: 65, vibrations: 66, isolement: 77, alignement: 81}
+  eduscol:
+    fichier: 13_Eduscol_TP_analyse_vibratoire_balourd_FR.pdf
+    titre: "Eduscol STI, TP « Étude du balourd » — analyse vibratoire, éléments de correction"
+    pages: {avaries: 9}
+
+# ----------------------------------------------------------------------------------------------
+# Règles de diagnostic : un jeu de seuils par note et par révision
+# ----------------------------------------------------------------------------------------------
+zones_iso_classe_I:
+  - {zone: A, min: 0, max: 0.71, etat: "Bon", action: "Aucune", couleur: "#2e7d32"}
+  - {zone: B, min: 0.71, max: 1.8, etat: "Satisfaisant", action: "Fonctionnement sans restriction", couleur: "#9ccc65"}
+  - {zone: C, min: 1.8, max: 4.5, etat: "Insatisfaisant", action: "Fonctionnement limité ; planifier une intervention et rechercher la cause (R-03 à R-09)", couleur: "#ffb300"}
+  - {zone: D, min: 4.5, max: null, etat: "Inacceptable", action: "Arrêt contrôlé et recherche de cause", couleur: "#d32f2f"}
+arret_immediat_mm_s: 5.6
+
+regles_jeux:
+  # NT-DIAG-01 Rév. B : en vigueur pour le banc (document 20)
+  banc_B:
+    alerte_relative_mm_s: 0.45
+    alerte_plafond_mm_s: 2.25
+    r03_ax_rad_max: 0.5
+    r03_ri_max: 0.05
+    r03_dt_max: 2
+    r03_ratio1x_min: 0.6
+    r04_ax_rad_min: 0.5
+    r04_ratio2x_min: 0.3
+    r05_dt_min: 8
+    r05_dvib_min: 0.3
+    r05_ri_max: 0.10
+    r06_ri_min: 0.15
+    r06_dt_min: 8
+    r07_dt_min: 8
+    r07_ri_max: 0.15
+    r07_dvib_max: 0.3
+    r08_ri_min: 0.40
+    r08_i_min_a: 0.05
+    r09_saut_min: 0.5
+    r12_score_min: 0.80
+    confirmation_fenetres: 2
+  # NT-DIAG-01 Rév. A : annulée le 18/12/2026 (document 26)
+  banc_A:
+    alerte_relative_mm_s: 0.60
+    alerte_plafond_mm_s: 2.25
+    r03_ax_rad_max: 0.5
+    r03_ri_max: 0.05
+    r03_dt_max: 2
+    r03_ratio1x_min: 0.5
+    r04_ax_rad_min: 0.5
+    r04_ratio2x_min: 0.3
+    r05_dt_min: 8
+    r05_dvib_min: 0.3
+    r05_ri_max: 0.10
+    r06_ri_min: 0.20
+    r06_dt_min: 8
+    r07_dt_min: 8
+    r07_ri_max: 0.15
+    r07_dvib_max: 0.3
+    r08_ri_min: 0.40
+    r08_i_min_a: 0.05
+    r09_saut_min: 0.7
+    r12_score_min: 0.85
+    confirmation_fenetres: 2
+  # NT-DIAG-02 Rév. A : convoyeurs MR-L1 (document 27, distracteur)
+  conv_A:
+    alerte_relative_mm_s: 0.50
+    alerte_plafond_mm_s: 2.25
+    r03_ax_rad_max: 0.5
+    r03_ri_max: 0.05
+    r03_dt_max: 2
+    r03_ratio1x_min: 0.55
+    r04_ax_rad_min: 0.5
+    r04_ratio2x_min: 0.3
+    r05_dt_min: 7
+    r05_dvib_min: 0.3
+    r05_ri_max: 0.10
+    r06_ri_min: 0.18
+    r06_dt_min: 8
+    r07_dt_min: 7
+    r07_ri_max: 0.15
+    r07_dvib_max: 0.3
+    r08_ri_min: 0.40
+    r08_i_min_a: 0.05
+    r09_saut_min: 0.6
+    r12_score_min: 0.85
+    confirmation_fenetres: 3
+
+notes_diag:
+  banc_B:
+    numero: NT-DIAG-01
+    revision: B
+    date: 18/12/2026
+    titre: "Règles de diagnostic du banc d'essai BANC-ICAM-01"
+    domaine: "Motoréducteur SEW WF20 DR63M4 du banc d'essai BANC-ICAM-01"
+    equipement: "Banc BANC-ICAM-01 — motoréducteur SEW WF20 DR63M4"
+    revisions:
+      - [A, 01/09/2026, "Création. Règles R-01 à R-12.", L. Fischer]
+      - [B, 18/12/2026, "R-02 : alerte relative abaissée de 0,60 à 0,45 mm/s (INC-2026-018). R-03 : part 1X minimale relevée de 0,5 à 0,6. R-06 : hausse de courant abaissée de 20 à 15 %. R-09 : saut abaissé de 0,7 à 0,5 mm/s. R-12 : score abaissé de 0,85 à 0,80. Références mises à jour (documentation française).", L. Fischer]
+  banc_A:
+    numero: NT-DIAG-01
+    revision: A
+    date: 01/09/2026
+    titre: "Règles de diagnostic du banc d'essai BANC-ICAM-01"
+    domaine: "Motoréducteur SEW WF20 DR63M4 du banc d'essai BANC-ICAM-01"
+    equipement: "Banc BANC-ICAM-01 — motoréducteur SEW WF20 DR63M4"
+    revisions:
+      - [A, 01/09/2026, "Création. Règles R-01 à R-12.", L. Fischer]
+  conv_A:
+    numero: NT-DIAG-02
+    revision: A
+    date: 01/09/2026
+    titre: "Règles de diagnostic des convoyeurs MR-L1-01 à MR-L1-03"
+    domaine: "Motoréducteurs SEW WF20 DR63M4 des convoyeurs MR-L1-01, MR-L1-02 et MR-L1-03 de la ligne L1"
+    equipement: "Convoyeurs MR-L1-01 à MR-L1-03 — motoréducteurs SEW WF20 DR63M4"
+    revisions:
+      - [A, 01/09/2026, "Création. Règles R-01 à R-12 adaptées aux convoyeurs.", L. Fischer]
+
+# ----------------------------------------------------------------------------------------------
+# Équilibrage (MO-BAL-01, document 22) et rapport d'intervention scanné (document 28)
+# ----------------------------------------------------------------------------------------------
+equilibrage:
+  disque: {rayon_mm: 50, trous: 12, pas_deg: 30, materiau: "Aluminium 6082, Ø 130 mm, épaisseur 10 mm", masse_kg: 0.36}
+  niveaux:
+    - {niveau: 0, masse_g: 5, effet: "Sous le seuil d'alerte R-02", incident: INC-2026-018}
+    - {niveau: 1, masse_g: 12, effet: "R-02 et R-03, zone B", incident: INC-2026-002}
+    - {niveau: 2, masse_g: 25, effet: "R-02 et R-03, zone C", incident: INC-2026-010}
+    - {niveau: 3, masse_g: 50, effet: "Zone D : niveau retiré du plan d'essai", incident: INC-2026-012}
+  # Exemple chiffré de la méthode des quatre lancers (banc, régime en charge)
+  exemple:
+    equipement: BANC-ICAM-01
+    v0: 2.10
+    angle_reel_deg: 205
+    masse_essai_g: 8
+    effet_essai: 0.95
+    rayon_mm: 50
+  criteres:
+    niveau_global_max: 1.8
+    amplitude_1x_max_crete: 0.66
+    classe_g: "G6.3"
+  # Rapport d'intervention RI-2026-047, papier signé puis scanné (document 28)
+  rapport_ri:
+    numero: RI-2026-047
+    incident: INC-2026-015
+    date: 01/12/2026
+    equipement: MR-L1-03
+    piece: "Poulie motrice Ø 80 mm"
+    intervenant: technicien_2
+    v0: 2.00
+    angle_reel_deg: 140
+    masse_essai_g: 4
+    effet_essai: 0.80
+    rayon_mm: 35
+    vib_apres: 0.93
+    duree_min: 45
+    observations: "Poulie remontée le 28/11 avec une clavette entière. Clavette remplacée par une demi-clavette avant équilibrage. Masse de correction vissée et freinée."
+
+# ----------------------------------------------------------------------------------------------
+# Qualité : gamme de contrôle de la ligne L1 (document 24)
+# ----------------------------------------------------------------------------------------------
+qualite:
+  numero: GCQ-L1-01
+  points:
+    - {id: CQ-01, caracteristique: "Effort d'arrachement du rabat collé", cible: "25 N", tolerance: "≥ 18 N", moyen: "Dynamomètre à crochet 0-50 N", frequence: "5 cartons par lot", classe: "Critique"}
+    - {id: CQ-02, caracteristique: "Largeur du cordon de colle", cible: "6 mm", tolerance: "6 ± 1,5 mm", moyen: "Réglet gradué au 0,5 mm", frequence: "5 cartons par lot", classe: "Majeure"}
+    - {id: CQ-03, caracteristique: "Équerrage du carton fermé (écart des diagonales)", cible: "0 mm", tolerance: "≤ 3 mm", moyen: "Mètre ruban", frequence: "2 cartons par lot", classe: "Majeure"}
+    - {id: CQ-04, caracteristique: "Hauteur du carton fermé", cible: "300 mm", tolerance: "300 ± 2 mm", moyen: "Gabarit passe / ne passe pas", frequence: "2 cartons par lot", classe: "Mineure"}
+    - {id: CQ-05, caracteristique: "Température de la colle thermofusible", cible: "165 °C", tolerance: "165 ± 10 °C", moyen: "Afficheur du fondoir", frequence: "Continue, relevé à chaque lot", classe: "Majeure"}
+    - {id: CQ-06, caracteristique: "Vibration du convoyeur de fermeture MR-L1-02", cible: "0,85 mm/s", tolerance: "Sous le seuil d'alerte R-02 de NT-DIAG-02", moyen: "Surveillance en continu", frequence: "Continue", classe: "Paramètre machine"}
+  echantillonnage:
+    - {taille_lot: "Jusqu'à 2 000 cartons", prelevement: "5 cartons", moment: "Début, milieu et fin de lot répartis"}
+    - {taille_lot: "2 001 à 5 000 cartons", prelevement: "8 cartons", moment: "Répartis sur le lot"}
+    - {taille_lot: "Contrôle renforcé", prelevement: "20 cartons", moment: "Après toute alerte machine ou tout point hors limites"}
+  reaction:
+    - {regle: "1 point hors des limites de contrôle", reaction: "Arrêt de la ligne, contrôle à 100 % des 200 derniers cartons, appel maintenance"}
+    - {regle: "7 points consécutifs du même côté de la moyenne", reaction: "Recherche de cause sans arrêt ; consulter les alertes machine de la ligne"}
+    - {regle: "6 points consécutifs croissants ou décroissants", reaction: "Recherche de cause sans arrêt ; contrôle renforcé du lot en cours"}
+    - {regle: "2 points sur 3 au-delà de 2 sigma, même côté", reaction: "Contrôle renforcé du lot en cours"}
+  # Carte de contrôle X-barre / R de CQ-01 (données générées dans calc.py)
+  spc:
+    caracteristique: CQ-01
+    premier_jour: "2026-08-17"
+    nb_lots: 20
+    taille_sous_groupe: 5
+    moyenne: 25.0
+    sigma: 1.15
+    nb_lots_base: 12
+    # Dérive du rabat collé avant l'incident INC-2026-001 (plateau encrassé) : moyenne du lot = moyenne + décalage
+    decalages: {L-2608-31: -0.2, L-2609-01: -0.5, L-2609-02: -0.9, L-2609-03: -1.3, L-2609-04: -1.6, L-2609-07: -2.0, L-2609-08: -3.6}
+    seed: 7
+  temperature_colle: {moyenne: 165.5, sigma: 2.1, seed: 11}
+
+# ----------------------------------------------------------------------------------------------
+# Fiabilité : rapport mensuel de novembre 2026 (document 25)
+# ----------------------------------------------------------------------------------------------
+fiabilite:
+  numero: RAP-FIA-2026-11
+  mois: "novembre 2026"
+  equipements_ligne: 3
+  # Historique mensuel des motoréducteurs MR-L1 (juin à août : GMAO ; septembre à novembre : REG-INC-01)
+  mensuel:
+    - {mois: "juin", heures_ouverture: 352, pannes: 4, arret_min: 410, arret_ligne_min: 742}
+    - {mois: "juillet", heures_ouverture: 368, pannes: 3, arret_min: 350, arret_ligne_min: 690}
+    - {mois: "août", heures_ouverture: 184, pannes: 2, arret_min: 200, arret_ligne_min: 401}
+    - {mois: "septembre", heures_ouverture: 352, pannes: null, arret_min: null, arret_ligne_min: 655}
+    - {mois: "octobre", heures_ouverture: 368, pannes: null, arret_min: null, arret_ligne_min: 702}
+    - {mois: "novembre", heures_ouverture: 336, pannes: null, arret_min: null, arret_ligne_min: null}
+  # Arrêts de la ligne L1 en novembre, par cause (les motoréducteurs viennent du registre)
+  arrets_novembre:
+    - {cause: "Bourrage de cartons", nombre: 18, duree_min: 162}
+    - {cause: "Changement de format et réglages", nombre: 7, duree_min: 210}
+    - {cause: "Défaut d'encollage (buse)", nombre: 6, duree_min: 84}
+    - {cause: "Manque de cartons à plat", nombre: 5, duree_min: 95}
+    - {cause: "Cellules photoélectriques", nombre: 3, duree_min: 27}
+    - {cause: "Motoréducteurs (REG-INC-01)", nombre: null, duree_min: null}
+    - {cause: "Arrêt d'urgence opérateur", nombre: 2, duree_min: 8}
+  seed_dates: 5
+  actions:
+    - {action: "Ajouter un guide anti-bourrage en entrée du poste de fermeture", responsable: "Méthodes", echeance: "15/01/2027", statut: "En cours"}
+    - {action: "Standardiser le changement de format (fiche SMED)", responsable: "Production", echeance: "31/01/2027", statut: "À lancer"}
+    - {action: "Remplacer le roulement côté A de MR-L1-01 (INC-2026-017)", responsable: "Maintenance", echeance: "Prochain arrêt programmé", statut: "Planifié"}
+    - {action: "Ajouter le couple de serrage de la plaque à bornes à la gamme annuelle (INC-2026-009)", responsable: "Méthodes", echeance: "20/12/2026", statut: "Fait"}
+    - {action: "Freiner les vis de bride au frein-filet sur les trois convoyeurs (INC-2026-011)", responsable: "Maintenance", echeance: "20/12/2026", statut: "Fait"}
+
+# ----------------------------------------------------------------------------------------------
+# Registre des incidents (document 21). Exporté aussi dans ../../incidents/registre_incidents.csv
+# ----------------------------------------------------------------------------------------------
+incidents:
+  - {id: INC-2026-001, date: '2026-09-08', equipement: MR-L1-02, regime: en_charge, duree_regime_min: 120, symptomes: 'Vibration radiale en hausse progressive sur 2 jours, courant et température stables', vib_rad: 2.6, vib_ax: 0.7, ref_vib: 0.85, ratio_1x: 0.78, ratio_2x: 0.06, saut_vib: 0.1, i_rms: 0.79, ref_i: 0.78, t_carc: 41.5, ref_t: 41.0, dt_10min: 0.2, score_anomalie: 0.97, vib_min_axes: 0.7, acc_max_g: 0.3, pleine_echelle_g: 2, trou_horodatage: false, zone_iso: C, regles_declenchees: R-02+R-03, cause_retenue: 'Balourd par encrassement : dépôt de colle sur le plateau d''entraînement', statut: confirmé, action: 'Nettoyage du plateau, contrôle de la fixation, contrôle vibratoire de retour', duree_arret_min: 35, vib_apres: 0.9, impact_qualite: 'Lot L-2609-08 : 2,1 % de cartons mal fermés, lot mis en contrôle renforcé', heure: '09:40', intervenant: technicien_1, gravite: 2, figure: {type: spectre, pic: sortie}}
+  - {id: INC-2026-002, date: '2026-09-15', equipement: BANC-ICAM-01, regime: en_charge, duree_regime_min: 30, symptomes: 'Essai : masse de balourd niveau 1 ajoutée sur le disque d''essai', vib_rad: 1.45, vib_ax: 0.4, ref_vib: 0.85, ratio_1x: 0.66, ratio_2x: 0.05, saut_vib: 0.05, i_rms: 0.78, ref_i: 0.78, t_carc: 41, ref_t: 41.0, dt_10min: 0.1, score_anomalie: 0.88, vib_min_axes: 0.4, acc_max_g: 0.2, pleine_echelle_g: 2, trou_horodatage: false, zone_iso: B, regles_declenchees: R-02+R-03, cause_retenue: 'Balourd d''essai volontaire (MO-BAL-01, niveau 1)', statut: confirmé, action: 'Retrait de la masse d''essai, retour à la référence', duree_arret_min: 10, vib_apres: 0.84, impact_qualite: Aucun (essai), heure: '10:15', intervenant: technicien_banc, gravite: 1}
+  - {id: INC-2026-003, date: '2026-09-22', equipement: MR-L1-01, regime: en_charge, duree_regime_min: 90, symptomes: Vibration en hausse surtout en axial après remplacement de l'accouplement, vib_rad: 1.5, vib_ax: 1.1, ref_vib: 0.85, ratio_1x: 0.35, ratio_2x: 0.42, saut_vib: 0.1, i_rms: 0.8, ref_i: 0.78, t_carc: 42, ref_t: 41.0, dt_10min: 0.3, score_anomalie: 0.93, vib_min_axes: 1.1, acc_max_g: 0.3, pleine_echelle_g: 2, trou_horodatage: false, zone_iso: B, regles_declenchees: R-02+R-04, cause_retenue: Désalignement moteur / convoyeur après remplacement de l'accouplement, statut: confirmé, action: 'Réalignement au comparateur (excentricité ramenée à 0,02 mm), resserrage du support', duree_arret_min: 80, vib_apres: 0.88, impact_qualite: Aucun constaté, heure: '15:05', intervenant: technicien_2, gravite: 2, figure: {type: spectre, pic: 2x}}
+  - {id: INC-2026-004, date: '2026-10-02', equipement: MR-L1-03, regime: en_charge, duree_regime_min: 45, symptomes: 'Courant +22 % et température +11 °C, vibration normale', vib_rad: 0.95, vib_ax: 0.35, ref_vib: 0.85, ratio_1x: 0.5, ratio_2x: 0.1, saut_vib: 0, i_rms: 0.95, ref_i: 0.78, t_carc: 52, ref_t: 41.0, dt_10min: 1.2, score_anomalie: 0.9, vib_min_axes: 0.35, acc_max_g: 0.2, pleine_echelle_g: 2, trou_horodatage: false, zone_iso: B, regles_declenchees: R-06, cause_retenue: 'Surcharge : bourrage partiel du convoyeur (cartons coincés sous le guide)', statut: confirmé, action: 'Dégagement du bourrage, réglage du guide latéral, contrôle du courant', duree_arret_min: 25, vib_apres: 0.86, impact_qualite: 'Lot L-2610-02 : 14 cartons écrasés, rebutés', heure: '11:30', intervenant: technicien_1, gravite: 2, figure: {type: courbe, defaut: surcharge}}
+  - {id: INC-2026-005, date: '2026-10-06', equipement: BANC-ICAM-01, regime: en_charge, duree_regime_min: 60, symptomes: 'Les trois vitesses vibratoires tombent à 0,01 mm/s alors que le moteur tourne', vib_rad: 0.01, vib_ax: 0.01, ref_vib: 0.85, ratio_1x: null, ratio_2x: null, saut_vib: 0, i_rms: 0.77, ref_i: 0.78, t_carc: 41, ref_t: 41.0, dt_10min: 0.1, score_anomalie: 0.99, vib_min_axes: 0.008, acc_max_g: 0.01, pleine_echelle_g: 2, trou_horodatage: false, zone_iso: null, regles_declenchees: R-10, cause_retenue: Capteur MPU6050 décollé (adhésif double face lâché), statut: rejeté, action: 'Pas de diagnostic. Recollage du capteur à la colle cyanoacrylate, nouvelle session de référence', duree_arret_min: 15, vib_apres: 0.86, impact_qualite: Aucun (fausse alerte du modèle), heure: '10:42', intervenant: technicien_banc, gravite: 1}
+  - {id: INC-2026-006, date: '2026-10-13', equipement: MR-L1-02, regime: en_charge, duree_regime_min: 200, symptomes: 'Vibration radiale élevée, bruit de souffle irrégulier côté ventilateur', vib_rad: 2.1, vib_ax: 0.55, ref_vib: 0.85, ratio_1x: 0.71, ratio_2x: 0.08, saut_vib: 0.15, i_rms: 0.8, ref_i: 0.78, t_carc: 42.5, ref_t: 41.0, dt_10min: 0.4, score_anomalie: 0.95, vib_min_axes: 0.55, acc_max_g: 0.25, pleine_echelle_g: 2, trou_horodatage: false, zone_iso: C, regles_declenchees: R-02+R-03, cause_retenue: 'Balourd du moteur : pale du ventilateur cassée', statut: confirmé, action: 'Remplacement du ventilateur et du capot, contrôle vibratoire', duree_arret_min: 60, vib_apres: 0.82, impact_qualite: Aucun constaté, heure: '13:55', intervenant: technicien_2, gravite: 2, figure: {type: spectre, pic: moteur}}
+  - {id: INC-2026-007, date: '2026-10-20', equipement: BANC-ICAM-01, regime: transitoire, duree_regime_min: 4, symptomes: 'Score d''anomalie élevé juste après le démarrage, température basse et en hausse rapide', vib_rad: 0.88, vib_ax: 0.3, ref_vib: 0.85, ratio_1x: 0.6, ratio_2x: 0.05, saut_vib: 0, i_rms: 0.79, ref_i: 0.78, t_carc: 29, ref_t: 41.0, dt_10min: 3.5, score_anomalie: 0.85, vib_min_axes: 0.3, acc_max_g: 0.2, pleine_echelle_g: 2, trou_horodatage: false, zone_iso: B, regles_declenchees: R-11, cause_retenue: Transitoire thermique normal (latence PT100 de 8 à 10 min), statut: rejeté, action: Aucune. Ne pas interpréter la température avant 10 min de régime établi, duree_arret_min: 0, vib_apres: 0.88, impact_qualite: Aucun (fausse alerte du modèle), heure: '08:12', intervenant: technicien_banc, gravite: 1, figure: {type: courbe, defaut: demarrage}}
+  - {id: INC-2026-008, date: '2026-10-27', equipement: MR-L1-01, regime: en_charge, duree_regime_min: 300, symptomes: 'Température +9 °C et vibration en lente hausse depuis 3 semaines, courant stable', vib_rad: 1.22, vib_ax: 0.45, ref_vib: 0.85, ratio_1x: 0.4, ratio_2x: 0.12, saut_vib: 0.02, i_rms: 0.81, ref_i: 0.78, t_carc: 50, ref_t: 41.0, dt_10min: 0.6, score_anomalie: 0.92, vib_min_axes: 0.45, acc_max_g: 0.25, pleine_echelle_g: 2, trou_horodatage: false, zone_iso: B, regles_declenchees: R-05, cause_retenue: 'Roulement côté A (6303-2Z-C3) avec graisse dégradée, jeu perceptible', statut: confirmé, action: 'Remplacement des deux roulements (non regraissables), contrôle de l''alignement', duree_arret_min: 180, vib_apres: 0.8, impact_qualite: Aucun constaté, heure: '16:20', intervenant: technicien_1, gravite: 3, figure: {type: tendance, jours: 21}}
+  - {id: INC-2026-009, date: '2026-11-03', equipement: MR-L1-03, regime: en_charge, duree_regime_min: 25, symptomes: 'Courant mesuré quasi nul alors que le moteur tourne, ronflement, échauffement', vib_rad: 0.95, vib_ax: 0.4, ref_vib: 0.85, ratio_1x: 0.45, ratio_2x: 0.15, saut_vib: 0.05, i_rms: 0.02, ref_i: 0.78, t_carc: 47, ref_t: 41.0, dt_10min: 1.5, score_anomalie: 0.95, vib_min_axes: 0.4, acc_max_g: 0.2, pleine_echelle_g: 2, trou_horodatage: false, zone_iso: B, regles_declenchees: R-08, cause_retenue: 'Phase manquante : écrou desserré sur la plaque à bornes', statut: confirmé, action: 'Consignation, resserrage à 1,6 N·m, contrôle des trois phases et des fusibles', duree_arret_min: 40, vib_apres: 0.85, impact_qualite: 'Lot L-2611-03 : cadence réduite de 30 % pendant 20 min', heure: '07:50', intervenant: technicien_2, gravite: 3, figure: {type: courbe, defaut: phase}}
+  - {id: INC-2026-010, date: '2026-11-05', equipement: BANC-ICAM-01, regime: en_charge, duree_regime_min: 30, symptomes: 'Essai : masse de balourd niveau 2', vib_rad: 2.4, vib_ax: 0.6, ref_vib: 0.85, ratio_1x: 0.74, ratio_2x: 0.05, saut_vib: 0.08, i_rms: 0.785, ref_i: 0.78, t_carc: 41.2, ref_t: 41.0, dt_10min: 0.1, score_anomalie: 0.96, vib_min_axes: 0.6, acc_max_g: 0.3, pleine_echelle_g: 2, trou_horodatage: false, zone_iso: C, regles_declenchees: R-02+R-03, cause_retenue: 'Balourd d''essai volontaire (MO-BAL-01, niveau 2)', statut: confirmé, action: Retrait de la masse d'essai, duree_arret_min: 10, vib_apres: 0.86, impact_qualite: Aucun (essai), heure: '14:02', intervenant: technicien_banc, gravite: 1}
+  - {id: INC-2026-011, date: '2026-11-10', equipement: MR-L1-02, regime: en_charge, duree_regime_min: 400, symptomes: 'Saut brutal de vibration de 0,8 à 1,9 mm/s entre deux fenêtres', vib_rad: 1.9, vib_ax: 0.7, ref_vib: 0.85, ratio_1x: 0.3, ratio_2x: 0.15, saut_vib: 1.1, i_rms: 0.79, ref_i: 0.78, t_carc: 41.5, ref_t: 41.0, dt_10min: 0.2, score_anomalie: 0.96, vib_min_axes: 0.7, acc_max_g: 0.4, pleine_echelle_g: 2, trou_horodatage: false, zone_iso: C, regles_declenchees: R-02+R-09, cause_retenue: 'Desserrage : deux vis de la bride moteur/réducteur desserrées', statut: confirmé, action: 'Consignation, resserrage au couple (M6 : 12 N·m), frein-filet', duree_arret_min: 30, vib_apres: 0.87, impact_qualite: Aucun constaté, heure: '14:20', intervenant: technicien_1, gravite: 2, figure: {type: saut}}
+  - {id: INC-2026-012, date: '2026-11-17', equipement: BANC-ICAM-01, regime: en_charge, duree_regime_min: 20, symptomes: 'Essai : masse de balourd niveau 3, vibration très élevée', vib_rad: 4.9, vib_ax: 1.2, ref_vib: 0.85, ratio_1x: 0.81, ratio_2x: 0.05, saut_vib: 0.2, i_rms: 0.79, ref_i: 0.78, t_carc: 41.3, ref_t: 41.0, dt_10min: 0.2, score_anomalie: 0.99, vib_min_axes: 1.2, acc_max_g: 0.6, pleine_echelle_g: 2, trou_horodatage: false, zone_iso: D, regles_declenchees: R-02+R-03, cause_retenue: 'Balourd d''essai volontaire (MO-BAL-01, niveau 3), zone D', statut: confirmé, action: 'Arrêt immédiat, retrait de la masse, niveau 3 retiré du plan d''essai', duree_arret_min: 15, vib_apres: 0.85, impact_qualite: Aucun (essai), heure: '14:35', intervenant: technicien_banc, gravite: 2, figure: {type: spectre, pic: sortie}}
+  - {id: INC-2026-013, date: '2026-11-19', equipement: MR-L1-01, regime: en_charge, duree_regime_min: 600, symptomes: 'Score d''anomalie élevé, aucune grandeur hors seuil', vib_rad: 1.0, vib_ax: 0.4, ref_vib: 0.85, ratio_1x: 0.45, ratio_2x: 0.1, saut_vib: 0.02, i_rms: 0.8, ref_i: 0.78, t_carc: 42, ref_t: 41.0, dt_10min: 0.1, score_anomalie: 0.91, vib_min_axes: 0.4, acc_max_g: 0.25, pleine_echelle_g: 2, trou_horodatage: false, zone_iso: B, regles_declenchees: R-12, cause_retenue: 'Changement de produit (carton plus lourd) : la référence du régime n''était plus valable', statut: confirmé, action: 'Nouvelle session de référence pour le produit, mise à jour de ref_vib, ref_i, ref_t', duree_arret_min: 0, vib_apres: 1.0, impact_qualite: Aucun, heure: '06:30', intervenant: technicien_1, gravite: 1}
+  - {id: INC-2026-014, date: '2026-11-24', equipement: BANC-ICAM-01, regime: en_charge, duree_regime_min: 50, symptomes: Pic isolé d'accélération à la pleine échelle, vib_rad: 1.1, vib_ax: 0.5, ref_vib: 0.85, ratio_1x: 0.5, ratio_2x: 0.1, saut_vib: 0.3, i_rms: 0.79, ref_i: 0.78, t_carc: 41, ref_t: 41.0, dt_10min: 0.1, score_anomalie: 0.94, vib_min_axes: 0.5, acc_max_g: 2.0, pleine_echelle_g: 2, trou_horodatage: false, zone_iso: null, regles_declenchees: R-10, cause_retenue: 'Saturation de l''accéléromètre (±2 g) : outil posé sur le carter pendant l''essai', statut: rejeté, action: 'Pas de diagnostic. Consigne de ne rien poser sur le banc, étudier la plage ±4 g', duree_arret_min: 0, vib_apres: 0.85, impact_qualite: Aucun (fausse alerte), heure: '15:48', intervenant: technicien_banc, gravite: 1}
+  - {id: INC-2026-015, date: '2026-12-01', equipement: MR-L1-03, regime: en_charge, duree_regime_min: 90, symptomes: Vibration radiale élevée dès la remise en service après maintenance de la poulie, vib_rad: 2.0, vib_ax: 0.5, ref_vib: 0.85, ratio_1x: 0.72, ratio_2x: 0.07, saut_vib: 0.05, i_rms: 0.79, ref_i: 0.78, t_carc: 41.8, ref_t: 41.0, dt_10min: 0.3, score_anomalie: 0.96, vib_min_axes: 0.5, acc_max_g: 0.3, pleine_echelle_g: 2, trou_horodatage: false, zone_iso: C, regles_declenchees: R-02+R-03, cause_retenue: 'Balourd : poulie remontée avec une clavette entière alors qu''elle était équilibrée avec une demi-clavette', statut: confirmé, action: 'Remplacement de la clavette entière par une demi-clavette, équilibrage sur site par la méthode des quatre lancers (rapport RI-2026-047), mise à jour de la gamme de maintenance', duree_arret_min: 45, vib_apres: 0.88, impact_qualite: Aucun constaté, heure: '08:05', intervenant: technicien_2, gravite: 2, figure: {type: spectre, pic: sortie}}
+  - {id: INC-2026-016, date: '2026-12-03', equipement: MR-L1-02, regime: en_charge, duree_regime_min: 240, symptomes: 'Température +17 °C, courant et vibration quasi normaux', vib_rad: 0.92, vib_ax: 0.35, ref_vib: 0.85, ratio_1x: 0.5, ratio_2x: 0.1, saut_vib: 0.02, i_rms: 0.84, ref_i: 0.78, t_carc: 58, ref_t: 41.0, dt_10min: 0.8, score_anomalie: 0.93, vib_min_axes: 0.35, acc_max_g: 0.25, pleine_echelle_g: 2, trou_horodatage: false, zone_iso: B, regles_declenchees: R-07, cause_retenue: 'Refroidissement insuffisant : capot de ventilateur colmaté par de la poussière de carton, aérotherme orienté vers le moteur', statut: confirmé, action: 'Nettoyage du capot et des ailettes, réorientation de l''aérotherme', duree_arret_min: 20, vib_apres: 0.9, impact_qualite: Aucun constaté, heure: '13:10', intervenant: technicien_1, gravite: 2, figure: {type: courbe, defaut: refroidissement}}
+  - {id: INC-2026-017, date: '2026-12-07', equipement: MR-L1-01, regime: en_charge, duree_regime_min: 500, symptomes: 'Vibration radiale élevée depuis 10 jours, puis température en hausse', vib_rad: 2.3, vib_ax: 0.6, ref_vib: 0.85, ratio_1x: 0.62, ratio_2x: 0.08, saut_vib: 0.05, i_rms: 0.81, ref_i: 0.78, t_carc: 50, ref_t: 41.0, dt_10min: 0.5, score_anomalie: 0.98, vib_min_axes: 0.6, acc_max_g: 0.35, pleine_echelle_g: 2, trou_horodatage: false, zone_iso: C, regles_declenchees: R-02+R-03+R-05, cause_retenue: Balourd non corrigé (encrassement du plateau) ayant fatigué le roulement côté A, statut: hypothèse, action: 'Nettoyage et rééquilibrage faits, remplacement du roulement planifié au prochain arrêt', duree_arret_min: 30, vib_apres: 1.3, impact_qualite: Lot L-2612-07 en contrôle renforcé, heure: '10:25', intervenant: technicien_2, gravite: 3, figure: {type: tendance, jours: 10}}
+  - {id: INC-2026-018, date: '2026-12-14', equipement: BANC-ICAM-01, regime: a_vide, duree_regime_min: 40, symptomes: 'Score d''anomalie élevé à vide, vibration sous le seuil d''alerte', vib_rad: 0.95, vib_ax: 0.3, ref_vib: 0.6, ratio_1x: 0.64, ratio_2x: 0.05, saut_vib: 0.03, i_rms: 0.52, ref_i: 0.52, t_carc: 33.2, ref_t: 33.0, dt_10min: 0.1, score_anomalie: 0.86, vib_min_axes: 0.3, acc_max_g: 0.15, pleine_echelle_g: 2, trou_horodatage: false, zone_iso: B, regles_declenchees: R-12, cause_retenue: 'Balourd d''essai faible (MO-BAL-01, niveau 0) : vu par le modèle mais sous le seuil des règles', statut: confirmé, action: Retrait de la masse. Seuil relatif à revoir sur données réelles, duree_arret_min: 10, vib_apres: 0.61, impact_qualite: Aucun (essai), heure: '16:40', intervenant: technicien_banc, gravite: 1}
