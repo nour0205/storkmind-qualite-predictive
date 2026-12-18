@@ -1,0 +1,218 @@
+# DOCUMENT FICTIF / POC — Règles de diagnostic signaux → cause → action
+# Version machine des règles décrites dans docs/internes/20_REGLES_diagnostic_banc.md (même identifiants, même version).
+# Lue par la brique règles (rules/regles.py). Le LLM ne détecte rien : il cite la règle déclenchée.
+# Toute valeur marquée "POC" est un réglage de départ fictif, à recalibrer sur les données du banc.
+
+meta:
+  doc_id: 20_REGLES_diagnostic_banc
+  version: "1.0"
+  date: "2026-12-16"
+  statut: "Document fictif / POC — non validé par StorkMind ni par l'ICAM"
+  machine: "Motoréducteur SEW WF20 DR63M4 (banc ICAM) et motoréducteurs fictifs identiques MR-L1-01..03"
+  classe_iso_10816: "I"   # DÉDUIT : moteur taille 63 << 15 kW ; puissance de plaque À RELEVER
+  fenetre: "10 s, recouvrement 50 %"
+  confirmation: "une règle de détection n'est active qu'après 2 fenêtres consécutives"
+
+# Grandeurs attendues en entrée (une ligne par fenêtre de 10 s, régime stable)
+features:
+  vib_rad:   {unite: "mm/s RMS", desc: "vitesse vibratoire RMS, max des deux axes radiaux, calculée depuis l'accélération MPU6050"}
+  vib_ax:    {unite: "mm/s RMS", desc: "vitesse vibratoire RMS, axe axial"}
+  ref_vib:   {unite: "mm/s RMS", desc: "référence vib_rad du même régime (médiane des sessions saines)"}
+  ratio_1x:  {unite: "0-1", desc: "part de l'énergie de vitesse autour de la fréquence de rotation (1X) ; vide si cadence < 200 éch./s"}
+  ratio_2x:  {unite: "0-1", desc: "part de l'énergie autour de 2X ; vide si non calculable"}
+  saut_vib:  {unite: "mm/s", desc: "hausse de vib_rad entre deux fenêtres consécutives"}
+  i_rms:     {unite: "A", desc: "courant efficace d'une phase (SEN0287)"}
+  ref_i:     {unite: "A", desc: "référence i_rms du même régime"}
+  t_carc:    {unite: "°C", desc: "température de carcasse (PT100 contact 2 fils)"}
+  ref_t:     {unite: "°C", desc: "référence t_carc du même régime, régime établi"}
+  dt_10min:  {unite: "°C/10 min", desc: "pente de t_carc sur 10 min"}
+  regime:    {valeurs: [a_vide, en_charge, transitoire]}
+  duree_regime_min: {unite: "min", desc: "temps écoulé depuis le dernier changement de régime"}
+  score_anomalie:   {unite: "0-1", desc: "score du modèle non supervisé ; anomalie si >= seuil_anomalie"}
+  vib_min_axes:     {unite: "mm/s RMS", desc: "plus petite des trois vitesses RMS"}
+  acc_max_g:        {unite: "g", desc: "|accélération| max de la fenêtre"}
+  pleine_echelle_g: {unite: "g", desc: "plage configurée du MPU6050 (2, 4, 8 ou 16)"}
+  trou_horodatage:  {unite: "booléen", desc: "écart entre deux lignes > 2 fois la période nominale"}
+
+# Grandeurs dérivées calculées par le moteur de règles
+derivees:
+  vib_max: "max(vib_rad, vib_ax)"
+  d_vib:   "vib_rad - ref_vib"
+  ax_rad:  "vib_ax / vib_rad"
+  r_i:     "(i_rms - ref_i) / ref_i"
+  d_t:     "t_carc - ref_t"
+
+constantes:
+  seuil_anomalie: 0.80          # POC, fixé par la brique ML
+  alerte_relative_mm_s: 0.45    # WEG p.60 : 25 % de la limite haute de zone B (1,8 mm/s, classe I)
+  alerte_plafond_mm_s: 2.25     # WEG p.60 : alarme <= 1,25 x limite haute de B (1,25 x 1,8)
+  arret_mm_s: 5.6               # WEG p.60 : arrêt au-delà de 1,25 x limite haute de C (1,25 x 4,5)
+
+# Règle R-01 : classification ISO 10816-1 classe I (NASA tableau 10-5)
+zones_iso_classe_I:
+  - {zone: A, max: 0.71, etat: "Bon"}
+  - {zone: B, max: 1.8,  etat: "Satisfaisant"}
+  - {zone: C, max: 4.5,  etat: "Insatisfaisant"}
+  - {zone: D, max: null, etat: "Inacceptable"}
+
+# Ordre d'évaluation : R-10 (données) puis R-11 (transitoire) inhibent les autres.
+regles:
+  - id: R-01
+    version: "1.0"
+    titre: "Zone de sévérité vibratoire ISO 10816-1 (classe I)"
+    type: classification
+    condition: "toujours (sur vib_max)"
+    cause: "Sans objet : situe le niveau global, ne donne pas de cause"
+    action:
+      A: "Aucune action"
+      B: "Fonctionnement normal sans restriction"
+      C: "Fonctionnement limité : planifier une intervention, chercher la cause (R-03 à R-09)"
+      D: "Arrêt contrôlé et recherche de cause ; arrêt immédiat si vib_max >= 5,6 mm/s"
+    sources:
+      - {doc: 02_NASA_RCM_Guide_2008.pdf, page: 161, ref: "tableau 10-5, zones ISO 10816-1"}
+      - {doc: 02_NASA_RCM_Guide_2008.pdf, page: 162, ref: "tableaux 10-6 et 10-7, classes"}
+      - {doc: 01_WEG_moteurs_IOM_50033244_EN_p1-79.pdf, page: 60, ref: "§ 7.2.2, arrêt à 1,25 x limite de C"}
+
+  - id: R-02
+    version: "1.0"
+    titre: "Alerte relative : hausse vibratoire par rapport à la référence du régime"
+    type: detection
+    condition: "regime != 'transitoire' and vib_max >= min(ref_vib + alerte_relative_mm_s, alerte_plafond_mm_s)"
+    cause: "Dérive vibratoire à expliquer (voir R-03, R-04, R-05, R-09)"
+    action: "Ouvrir une alerte, chercher la règle de cause, comparer au dernier incident du même équipement"
+    sources:
+      - {doc: 01_WEG_moteurs_IOM_50033244_EN_p1-79.pdf, page: 60, ref: "§ 7.2.2, alarme = référence + 25 % de la limite haute de B, <= 1,25 x B"}
+
+  - id: R-03
+    version: "1.0"
+    titre: "Balourd probable"
+    type: cause
+    condition: >-
+      R-02 and ax_rad < 0.5 and abs(r_i) < 0.05 and dt_10min < 2
+      and (ratio_1x is None or ratio_1x >= 0.6)
+    confiance: "haute si ratio_1x >= 0.6 ; moyenne si ratio_1x absent (cadence insuffisante)"
+    cause: "Balourd des masses tournantes (pièce ajoutée, encrassement, ventilateur abîmé, clavette entière, masse d'essai)"
+    action: >-
+      Vérifier les masses tournantes (plateau, poulie, ventilateur), propreté et fixation ;
+      rééquilibrer selon MO-BAL-01 avec demi-clavette ;
+      objectif 1X <= 0,66 mm/s crête et retour en zone A/B ; arrêt si zone D
+    seuils_poc: ["ax_rad < 0.5", "|r_i| < 5 %", "dt_10min < 2 °C", "ratio_1x >= 0.6"]
+    sources:
+      - {doc: 02_NASA_RCM_Guide_2008.pdf, page: 158, ref: "§ 10.1.7.3 : 1X pour le balourd"}
+      - {doc: 02_NASA_RCM_Guide_2008.pdf, page: 159, ref: "tableau 10-1, limite 1X en bande étroite"}
+      - {doc: 01_WEG_moteurs_IOM_50033244_EN_p1-79.pdf, page: 79, ref: "dépannage : composants déséquilibrés -> rééquilibrer"}
+      - {doc: 01_WEG_moteurs_IOM_50033244_EN_p1-79.pdf, page: 35, ref: "§ 6.3, équilibrage avec demi-clavette"}
+      - {doc: 03_DOE_FEMP_OM_Guide_Ch6_Predictive.pdf, page: 27, ref: "§ 6.5.3, défauts détectables : unbalance"}
+      - {doc: 06_MDPI_Unbalance_IM_2023.pdf, page: 3, ref: "§ 2.1, U = m x r"}
+      - {doc: 10_FICHE_moteur_banc_ICAM_SEW_WF20_DR63M4.md, section: "6", ref: "SEW p.262 : défauts d'équilibrage"}
+
+  - id: R-04
+    version: "1.0"
+    titre: "Désalignement probable"
+    type: cause
+    condition: "R-02 and (ax_rad >= 0.5 or (ratio_2x is not None and ratio_2x >= 0.3))"
+    cause: "Désalignement moteur / machine entraînée, accouplement, base mal nivelée"
+    action: "Arrêter, consigner, contrôler l'alignement au comparateur (excentricité <= 0,03 mm sur un tour) ou au laser ; tolérances NASA tableau 5-3"
+    seuils_poc: ["ax_rad >= 0.5", "ratio_2x >= 0.3"]
+    sources:
+      - {doc: 02_NASA_RCM_Guide_2008.pdf, page: 158, ref: "§ 10.1.7.3 : 2X pour le désalignement"}
+      - {doc: 04_DOE_Motor_Sourcebook_2008.pdf, page: 79, ref: "désalignement -> vibrations radiales et axiales excessives"}
+      - {doc: 01_WEG_moteurs_IOM_50033244_EN_p1-79.pdf, page: 37, ref: "§ 6.6, excentricité max. 0,03 mm"}
+      - {doc: 02_NASA_RCM_Guide_2008.pdf, page: 60, ref: "tableau 5-3, tolérances d'alignement"}
+
+  - id: R-05
+    version: "1.0"
+    titre: "Roulement dégradé ou mal lubrifié probable"
+    type: cause
+    condition: "regime != 'transitoire' and duree_regime_min >= 10 and d_t >= 8 and d_vib >= 0.3 and r_i < 0.10"
+    cause: "Roulement 6303-2Z-C3 (côté A) ou 6203-2Z-C3 (côté B) fatigué, graisse vieillie ; souvent conséquence d'un balourd ou d'un désalignement prolongé"
+    action: "Contrôler le roulement (bruit, jeu, échauffement) ; roulements graissés à vie : remplacer ; chercher un balourd ou un désalignement à l'origine"
+    limite: "Les fréquences de défaut de roulement sont hors de la bande du MPU6050 et de la cadence Arduino : détection tardive seulement"
+    seuils_poc: ["d_t >= 8 °C", "d_vib >= 0,3 mm/s", "r_i < 10 %"]
+    sources:
+      - {doc: 01_WEG_moteurs_IOM_50033244_EN_p1-79.pdf, page: 79, ref: "échauffement roulement : graisse, roulements endommagés"}
+      - {doc: 02_NASA_RCM_Guide_2008.pdf, page: 63, ref: "roulements victimes des surcharges, balourds, désalignements"}
+      - {doc: 10_FICHE_moteur_banc_ICAM_SEW_WF20_DR63M4.md, section: "4", ref: "SEW p.253-255, roulements non regraissables"}
+
+  - id: R-06
+    version: "1.0"
+    titre: "Surcharge probable"
+    type: cause
+    condition: "regime == 'en_charge' and duree_regime_min >= 10 and r_i >= 0.15 and d_t >= 8 and d_vib < 0.45"
+    cause: "Couple résistant trop élevé (bourrage, charge excessive, frottement de la machine entraînée)"
+    action: "Mesurer le courant, vérifier l'application et réduire la charge ; comparer au courant nominal de plaque (À RELEVER)"
+    seuils_poc: ["r_i >= 15 %", "d_t >= 8 °C"]
+    sources:
+      - {doc: 01_WEG_moteurs_IOM_50033244_EN_p1-79.pdf, page: 79, ref: "surchauffe : surcharge -> mesurer le courant, réduire la charge"}
+      - {doc: 10_FICHE_moteur_banc_ICAM_SEW_WF20_DR63M4.md, section: "6", ref: "SEW p.261 : moteur trop chaud -> surcharge"}
+
+  - id: R-07
+    version: "1.0"
+    titre: "Refroidissement insuffisant probable"
+    type: cause
+    condition: "regime != 'transitoire' and duree_regime_min >= 10 and d_t >= 8 and abs(r_i) < 0.15 and d_vib < 0.3"
+    cause: "Couloirs de ventilation ou capot encrassés, ventilateur abîmé, température ambiante élevée"
+    action: "Nettoyer entrée d'air, ailettes et capot de ventilateur ; vérifier la distance aux parois et la température ambiante (-20 à +40 °C)"
+    sources:
+      - {doc: 01_WEG_moteurs_IOM_50033244_EN_p1-79.pdf, page: 79, ref: "surchauffe : refroidissement insuffisant"}
+      - {doc: 10_FICHE_moteur_banc_ICAM_SEW_WF20_DR63M4.md, section: "6", ref: "SEW p.261 : ventilation insuffisante, ambiante trop élevée"}
+
+  - id: R-08
+    version: "1.0"
+    titre: "Défaut d'alimentation (phase manquante ou tension hors tolérance) probable"
+    type: cause
+    condition: "regime != 'transitoire' and (r_i >= 0.40 or (i_rms < 0.05 and vib_rad >= 0.3))"
+    cause: "Mauvais contact, phase manquante, fusible, tension réseau hors tolérance"
+    action: "Arrêter, consigner, contrôler fusibles, raccordements et serrage de la plaque à bornes (1,6 N·m sur DR63), tension réseau"
+    seuils_poc: ["r_i >= 40 %", "i_rms < 0,05 A moteur tournant"]
+    sources:
+      - {doc: 01_WEG_moteurs_IOM_50033244_EN_p1-79.pdf, page: 79, ref: "surchauffe : alimentation interrompue, déséquilibre de tension"}
+      - {doc: 10_FICHE_moteur_banc_ICAM_SEW_WF20_DR63M4.md, section: "6", ref: "SEW p.261 : une phase manquante"}
+
+  - id: R-09
+    version: "1.0"
+    titre: "Desserrage mécanique probable"
+    type: cause
+    condition: "R-02 and saut_vib >= 0.5"
+    cause: "Vis de fixation, bride ou support desserrés, jeu mécanique"
+    action: "Arrêter, consigner, resserrer aux couples prescrits (montage moteur/réducteur M6 : 12 N·m) ; vérifier le support"
+    seuils_poc: ["saut_vib >= 0,5 mm/s d'une fenêtre à la suivante"]
+    sources:
+      - {doc: 01_WEG_moteurs_IOM_50033244_EN_p1-79.pdf, page: 79, ref: "bruit anormal : boulons desserrés -> resserrer"}
+      - {doc: 02_NASA_RCM_Guide_2008.pdf, page: 158, ref: "NX : jeu mécanique"}
+      - {doc: 03_DOE_FEMP_OM_Guide_Ch6_Predictive.pdf, page: 27, ref: "mechanical looseness"}
+
+  - id: R-10
+    version: "1.0"
+    titre: "Données invalides : aucun diagnostic"
+    type: garde
+    priorite: 1
+    condition: >-
+      trou_horodatage or (vib_min_axes < 0.02 and i_rms >= 0.2)
+      or acc_max_g >= 0.98 * pleine_echelle_g or t_carc < -10 or t_carc > 150
+    cause: "Capteur décollé ou figé, saturation de l'accéléromètre, sonde PT100 coupée ou en court-circuit, trou d'acquisition"
+    action: "Ne pas diagnostiquer ; vérifier fixation et câblage du capteur, plage MPU6050, défauts MAX31865, carte SD"
+    sources:
+      - {doc: 08_MAX31865_datasheet.pdf, page: 22, ref: "détection de défauts RTD 2 fils"}
+      - {doc: 11_FICHE_capteurs_chaine_acquisition_banc_ICAM.md, section: "2", ref: "plages MPU6050, fixation du capteur"}
+
+  - id: R-11
+    version: "1.0"
+    titre: "Régime transitoire : température non interprétable"
+    type: garde
+    priorite: 2
+    condition: "regime == 'transitoire' or duree_regime_min < 10"
+    cause: "La PT100 de contact met 8 à 10 min à suivre un changement de régime"
+    action: "Ignorer la température et les règles R-05, R-06, R-07 pendant 10 min ; les règles vibratoires restent valables après 1 min"
+    sources:
+      - {doc: 11_FICHE_capteurs_chaine_acquisition_banc_ICAM.md, section: "4", ref: "latence 8-10 min (ICAM 09/12)"}
+
+  - id: R-12
+    version: "1.0"
+    titre: "Anomalie détectée sans règle de cause"
+    type: garde
+    priorite: 9
+    condition: "score_anomalie >= seuil_anomalie, aucune règle de cause (R-03 à R-09) active et pas de régime transitoire (R-11)"
+    cause: "Non déterminée : le corpus ne permet pas de conclure"
+    action: "Le LLM répond « preuves insuffisantes » ; escalade vers l'ingénieur ; vérifier un changement de produit, de charge ou de référence"
+    sources: []
