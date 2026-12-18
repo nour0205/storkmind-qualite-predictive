@@ -1,0 +1,42 @@
+Questions : eval/questions_test_v2.csv  (fr)   embeddings : bge-m3
+Rang de la première bonne page (>10 = absente du top 10)
+
+id   type             bm25  vector  hybrid    cos1
+Q01  texte               1       1       1   0.656
+Q02  texte             >10     >10       5   0.519
+Q03  texte               2       6       3   0.630
+Q04  texte               5       3       3   0.610
+Q05  texte               1       1       1   0.530
+Q06  texte               1       1       1   0.667
+Q07  texte               5       1       2   0.574
+Q08  texte               1       1       1   0.740
+Q09  texte               4       1       2   0.553
+Q10  tableau             4       4       4   0.628
+Q11  tableau             2     >10       4   0.606
+Q12  tableau           >10       1       2   0.586
+Q13  tableau             1       2       1   0.608
+Q14  tableau             8       3       6   0.618
+Q15  tableau             1       7       2   0.612
+Q16  tableau             1       5       2   0.622
+Q17  tableau             7       1       2   0.493
+Q18  tableau             3     >10       6   0.692
+Q19  figure              1       3       1   0.584
+Q20  figure              1       9       1   0.596
+Q21  figure              1      10       1   0.583
+Q22  figure              1       1       1   0.688
+Q23  figure              1       1       1   0.707
+Q24  figure              2       1       2   0.611
+Q25  figure              1       1       1   0.710
+Q26  figure              1       2       1   0.712
+Q27  figure              1       1       1   0.648
+Q28  multi_docs          2       7       4   0.665
+Q29  multi_docs          1       1       1   0.667
+Q30  multi_docs          2       1       2   0.488
+Q31  sans_reponse        -       -       -   0.620  (abstention attendue)
+Q32  sans_reponse        -       -       -   0.529  (abstention attendue)
+
+                 bm25  vector  hybrid
+Recall@3          73%     67%     80%
+Recall@5          87%     73%     93%
+MRR@10           0.67    0.60    0.66
+(30 questions évaluées)

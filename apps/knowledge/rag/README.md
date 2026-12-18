@@ -11,7 +11,8 @@ apps/knowledge/
 │   ├── internes/              <- sources des documents internes (n° 20+), générés en PDF dans private/
 │   └── private/               <- PDF du corpus, NON versionnés (.gitignore)
 └── rag/
-    ├── ingest.py              <- conversion Docling -> passages -> SQLite FTS5
+    ├── ingest.py              <- conversion Docling -> passages -> SQLite FTS5 (--multimodal : OCR + figures)
+    ├── describe_figures.py    <- description des figures par un VLM local (Qwen3-VL), mise en cache
     ├── embed.py               <- embeddings des passages -> table sqlite-vec
     ├── retrieval.py           <- recherche BM25, vectorielle et hybride (RRF)
     ├── eval_retrieval.py      <- Recall@3 / Recall@5 / MRR des 3 modes sur un jeu de test
@@ -55,6 +56,24 @@ python ingest.py --corpus ../docs/private --db rag.sqlite
 Durée : de 3 à 70 s par page sur CPU selon le document (70 s pour le guide ABB et 13 s pour le manuel WEG, dont certaines pages sont chargées en dessins vectoriels). Les passages suivants prennent quelques secondes grâce au cache.
 
 **`ingest.py` recrée la base : relancer `embed.py` ensuite.**
+
+### 1 bis. Mode multimodal (OCR et figures)
+
+Inspiré de RAG-Anything (voir la bibliographie) : chaque page est séparée en texte, tableaux et figures, et chaque figure devient un passage à part, décrit par un modèle vision-langage local.
+
+```bash
+python describe_figures.py                                   # convertit les PDF et décrit les figures (Qwen3-VL-4B par défaut)
+python ingest.py --multimodal                                # recrée la base avec les passages « figure »
+python embed.py
+python eval_retrieval.py --questions eval/questions_test_v2.csv
+```
+
+- **OCR** : EasyOCR (français et anglais), seulement sur les zones sans couche texte. C'est ce qui rend lisible le rapport scanné n° 28 (0 passage sans OCR). RapidOCR, choisi par défaut par Docling, télécharge ses modèles sur un site bloqué par certains réseaux.
+- **Figures** : Docling enregistre chaque figure en PNG (`cache/images/`), avec sa page, sa légende et le titre de section en vigueur. Les images de moins de 120 px (logos) sont ignorées. Docling coupe en deux les graphiques à deux panneaux (« avant / après ») : `ingest.py` recolle les deux moitiés, sinon chaque moitié est décrite sans l'autre.
+- **Description** : `describe_figures.py` demande au VLM le type de figure, les axes et unités, les valeurs lisibles (pics, instants des changements, valeurs avant et après, points hors limites) et une phrase de synthèse. Le VLM lit la figure, il ne diagnostique rien. Les descriptions sont mises en cache dans `cache/figures/<doc>.json`, par image et par modèle. Une figure identique dans deux documents (révisions A et B) n'est décrite qu'une fois.
+- **Index** : un passage par figure (`kind = 'figure'`, `asset` = chemin de l'image), rattaché à sa page : « [Figure — section] légende + Description de la figure : … ». La citation reste « document + page », et l'interface peut afficher l'image.
+- **Modèle** : `Qwen/Qwen3-VL-4B-Instruct` (environ 9 Go en bf16). Le 2B a été écarté parce qu'il invente des pics sur les graduations de l'axe. Sur CPU, compter 1 min par figure, soit environ 45 min pour les docs internes. **C'est un calcul unique** : la recherche n'utilise que le cache. Avec un GPU, on peut passer par un serveur vLLM local (`--backend openai --url http://localhost:8000/v1`).
+- Les 59 figures du manuel WEG (schémas de montage) n'ont pas été décrites sur CPU : `--only 20_ 21_ …` limite le calcul aux documents internes. Sans description, une figure est indexée par sa légende seule.
 
 ## 2. Embeddings
 
@@ -117,6 +136,26 @@ Essayé sans succès (sur le manuel WEG seul, avec `e5-small`) :
 Abstention : avec `bge-m3`, la similarité du meilleur passage donne un premier indice. Les questions sans réponse obtiennent 0,45 à 0,59, les vraies réponses 0,59 à 0,72 : un seuil vers 0,56 écarterait 3 questions sans réponse sur 4 sans bloquer de vraie réponse. Cela ne suffit pas (Q10 passe) : le LLM reste chargé de répondre « preuves insuffisantes » si les 5 passages ne contiennent pas la réponse.
 
 Détail dans `eval/baseline_bge-m3_corpus_fr.txt`. Résultats BM25 plus anciens sur le corpus anglais : `eval/baseline_bm25_fr.txt` et `_en.txt`.
+
+### Mode multimodal, jeu de test v2 (18/12/2026)
+
+Corpus : documents internes n° 20 à 28 + manuel WEG français (n° 10) ; les n° 11 à 13 n'étaient pas disponibles pour cette mesure. `eval/questions_test_v2.csv`, 30 questions avec réponse, dont 9 dont la réponse n'est lisible que dans une figure. Hybride (RRF), 5 passages de texte + 2 figures :
+
+|                         | Avant (sans OCR ni figures) | Mode multimodal |
+|-------------------------|-----------------------------|-----------------|
+| Recall@3 (texte)        | 80 %                        | 73 %            |
+| Recall@5 (texte)        | 93 %                        | 90 %            |
+| MRR@10                  | 0,66                        | 0,68            |
+| Fig@2 (9 q. « figure ») | 0 % (aucune figure indexée) | **89 %**        |
+| Rapport scanné n° 28    | 0 passage                   | 2 pages lues    |
+
+- Recall et Fig@2 : voir § 3. Toutes les questions « figure » trouvaient déjà la bonne page, grâce au texte de la fiche d'incident ; mais sans la figure, le LLM n'a pas la réponse (fréquence du pic, heure de la chute de courant...). Fig@2 mesure si la figure elle-même est donnée au LLM.
+- **Deux canaux** (`retrieval.search_multimodal`) : mélangées au texte, les descriptions de figures évinçaient de bons passages de texte (Recall@5 tombait à 83 %). Le texte et les figures sont donc classés à part.
+- Seule perte de texte : Q03 passe du rang 3 au rang 7 ; le rapport n° 28, désormais lu, parle lui aussi des masses d'essai.
+- **Exactitude des descriptions** (Qwen3-VL-4B sur CPU), vérifiée à la main sur les 9 questions « figure » : 5 justes (Q20, Q24 à Q27), 2 approximatives (Q21 : 45 Hz cité mais pas comme raie dominante ; Q23 : 07:40 au lieu de 07:46), 2 fausses (Q19 : pic lu à 0,5 Hz au lieu de 3,4 Hz ; Q22 : températures négatives sur la courbe à deux axes). Le VLM lit bien les diagrammes à barres, le camembert et la carte de contrôle, et mal les valeurs fines (pic basse fréquence, second axe Y).
+- Pistes : relire la figure au moment de la question, avec la question dans la consigne (boucle agentique, étape suivante) ; un VLM plus gros (Qwen2.5-VL-7B en 4 bits) sur GPU.
+
+Détail : `eval/baseline_v2_avant_multimodal.txt` et `eval/resultats_v2_multimodal.txt`.
 
 ## Corpus
 

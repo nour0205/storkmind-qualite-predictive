@@ -8,11 +8,16 @@ Documents lus : .pdf et .txt du dossier du corpus, et .md dont le nom commence p
 deux chiffres (fiches rédigées en Markdown). Un .md est découpé par section « ## » :
 une section joue le rôle d'une page, et son titre est stocké pour la citation.
 
+Mode multimodal (--multimodal) : OCR des pages scannées (EasyOCR), extraction des figures,
+et un passage de plus par figure avec sa description par un VLM (describe_figures.py).
+
 Usage :
     python ingest.py --corpus ../docs/private --db rag.sqlite
+    python describe_figures.py && python ingest.py --multimodal    # avec OCR et figures décrites
     python ingest.py --max-words 250 --overlap 30 --db rag_250.sqlite   # passages plus courts
 """
 import argparse
+import hashlib
 import json
 import re
 import sqlite3
@@ -41,37 +46,135 @@ def build_converter():
 _converter = None
 
 
-def pdf_pages(pdf: Path, cache_dir: Path) -> dict[int, list[str]]:
-    """Renvoie {numéro de page PDF: [blocs de texte]} ; met le résultat en cache."""
-    cache = cache_dir / (pdf.stem + ".pages.json")
+def build_mm_converter():
+    """Docling pour le mode multimodal : OCR (EasyOCR, français et anglais) et images des figures.
+
+    L'OCR ne s'applique qu'aux zones sans texte (scan, images) : les PDF à couche texte ne
+    changent pas. EasyOCR plutôt que RapidOCR, dont les modèles viennent d'un site bloqué
+    sur certains réseaux.
+    """
+    from docling.datamodel.base_models import InputFormat
+    from docling.datamodel.pipeline_options import EasyOcrOptions, PdfPipelineOptions
+    from docling.document_converter import DocumentConverter, PdfFormatOption
+
+    opts = PdfPipelineOptions(
+        do_ocr=True, ocr_options=EasyOcrOptions(lang=["fr", "en"]),
+        do_table_structure=True,
+        generate_picture_images=True, images_scale=2.0,  # figures en ~144 dpi pour le VLM
+    )
+    return DocumentConverter(
+        format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=opts)}
+    )
+
+
+_mm_converter = None
+MIN_FIGURE_PX = 120  # figures plus petites (logos, pictogrammes) : ignorées
+
+
+def side_by_side(a, b) -> bool:
+    """Deux cadres Docling côte à côte : même bande verticale (recouvrement > 60 %)."""
+    lo, hi = max(min(a.t, a.b), min(b.t, b.b)), min(max(a.t, a.b), max(b.t, b.b))
+    overlap = max(0.0, hi - lo) / max(1e-6, min(abs(a.t - a.b), abs(b.t - b.b)))
+    return overlap > 0.6 and (a.r <= b.l + 5 or b.r <= a.l + 5)
+
+
+def hconcat(left, right):
+    from PIL import Image
+
+    h = max(left.height, right.height)
+    out = Image.new("RGB", (left.width + right.width, h), "white")
+    out.paste(left, (0, 0))
+    out.paste(right, (left.width, 0))
+    return out
+
+
+def pdf_doc(pdf: Path, cache_dir: Path) -> dict:
+    """Conversion multimodale d'un PDF, mise en cache (cache/<nom>.mm.json et cache/images/).
+
+    Renvoie {"title": str, "pages": {page: [blocs]}, "figures": [{page, caption, heading, image}]}.
+    Les tableaux restent dans le texte de leur page, en Markdown ; chaque figure est enregistrée
+    en PNG avec sa page, sa légende et le titre de section en vigueur.
+    """
+    cache = cache_dir / (pdf.stem + ".mm.json")
     if cache.exists():
-        return {int(k): v for k, v in json.loads(cache.read_text(encoding="utf-8")).items()}
+        d = json.loads(cache.read_text(encoding="utf-8"))
+        d["pages"] = {int(k): v for k, v in d["pages"].items()}
+        return d
 
-    from docling_core.types.doc import DocItemLabel, TableItem
+    from docling_core.types.doc import DocItemLabel, PictureItem, TableItem
 
-    global _converter
-    if _converter is None:
-        _converter = build_converter()
-    doc = _converter.convert(pdf).document
+    global _mm_converter
+    if _mm_converter is None:
+        _mm_converter = build_mm_converter()
+    doc = _mm_converter.convert(pdf).document
+    img_dir = cache_dir / "images"
+    img_dir.mkdir(parents=True, exist_ok=True)
+    title, heading = "", ""
     pages: dict[int, list[str]] = {}
+    figures: list[dict] = []
+    in_picture: set[str] = set()  # textes lus dans une figure (OCR des graduations) : hors du texte de la page
     for item, _level in doc.iterate_items():
         if not getattr(item, "prov", None):
             continue
-        page = item.prov[0].page_no  # 1 = première page du fichier PDF
+        page = item.prov[0].page_no
+        if isinstance(item, PictureItem):
+            for child in item.children:
+                in_picture.add(child.cref)
+            img = item.get_image(doc)
+            if img is None or min(img.size) < MIN_FIGURE_PX:
+                continue
+            caption = item.caption_text(doc).strip()
+            prev = figures[-1] if figures else None
+            if prev and prev["page"] == page and side_by_side(prev["_bbox"], item.prov[0].bbox) \
+                    and not prev["caption"].startswith("Figure"):
+                # Docling coupe en deux un graphique à deux panneaux (« avant » / « après ») :
+                # on recolle les deux images, sinon chaque moitié est décrite sans l'autre.
+                img = hconcat(prev["_img"], img)
+                caption = " ".join(filter(None, [caption, prev["caption"]]))
+                figures.pop()
+            name = f"{pdf.stem}_p{page}_{len(figures) + 1}.png"
+            img.save(img_dir / name)
+            figures.append({"page": page, "caption": caption, "heading": heading,
+                            "image": f"images/{name}", "_img": img, "_bbox": item.prov[0].bbox})
+            continue
+        if item.self_ref in in_picture:
+            continue
         if isinstance(item, TableItem):
             text = item.export_to_markdown(doc=doc)
         else:
             if item.label in (DocItemLabel.PAGE_HEADER, DocItemLabel.PAGE_FOOTER):
-                continue  # en-têtes et pieds de page répétés : du bruit pour BM25
+                continue
             text = getattr(item, "text", "")
             if item.label in (DocItemLabel.SECTION_HEADER, DocItemLabel.TITLE):
+                if item.label == DocItemLabel.TITLE and not title:
+                    title = text.strip()
+                heading = text.strip()
                 text = "## " + text
         text = text.strip()
         if text:
             pages.setdefault(page, []).append(text)
 
-    cache.write_text(json.dumps(pages, ensure_ascii=False), encoding="utf-8")
-    return pages
+    for fig in figures:
+        del fig["_img"], fig["_bbox"]
+    d = {"title": title, "pages": pages, "figures": figures}
+    cache.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    return d
+
+
+def figure_descriptions(pdf: Path, cache_dir: Path) -> dict[str, str]:
+    """{empreinte de l'image: description} lues dans cache/figures/<nom>.json (describe_figures.py).
+
+    On retrouve une description par le contenu de l'image, pas par son nom : les noms changent
+    quand la numérotation des figures change, le contenu non.
+    """
+    f = cache_dir / "figures" / (pdf.stem + ".json")
+    if not f.exists():
+        return {}
+    return {k.split("|")[0]: v["description"] for k, v in json.loads(f.read_text(encoding="utf-8")).items()}
+
+
+def image_hash(path: Path) -> str:
+    return hashlib.sha1(path.read_bytes()).hexdigest()[:16]
 
 
 def txt_pages(path: Path) -> dict[int, list[str]]:
@@ -158,6 +261,8 @@ def create_db(path: Path) -> sqlite3.Connection:
             page INTEGER NOT NULL,  -- page dans le fichier PDF (1 = première), ou n° de section d'un .md
             chunk INTEGER NOT NULL, -- rang du passage dans la page
             section TEXT NOT NULL DEFAULT '', -- titre de section (.md), vide pour les PDF
+            kind TEXT NOT NULL DEFAULT 'texte', -- texte (avec ses tableaux) ou figure
+            asset TEXT NOT NULL DEFAULT '',     -- figure : image dans cache/ (pour l'afficher et la citer)
             text TEXT NOT NULL
         );
         -- Index plein texte ; remove_diacritics pour que « equilibrage » trouve « équilibrage ».
@@ -177,6 +282,8 @@ def main() -> None:
     ap.add_argument("--cache", type=Path, default=Path("cache"), help="cache des conversions Docling")
     ap.add_argument("--max-words", type=int, default=MAX_WORDS, help="taille maximale d'un passage, en mots")
     ap.add_argument("--overlap", type=int, default=OVERLAP, help="recouvrement quand une page est coupée, en mots")
+    ap.add_argument("--multimodal", action="store_true",
+                    help="OCR des scans, figures extraites et décrites par un VLM (describe_figures.py)")
     args = ap.parse_args()
 
     args.cache.mkdir(exist_ok=True)
@@ -190,7 +297,16 @@ def main() -> None:
         t0 = time.time()
         suffix = f.suffix.lower()
         titles: dict[int, str] = {}
-        if suffix == ".pdf":
+        figures: list[dict] = []
+        if suffix == ".pdf" and args.multimodal:
+            d = pdf_doc(f, args.cache)
+            pages, figures = d["pages"], d["figures"]
+            # La légende reste aussi dans le texte de sa page, comme sans --multimodal : le mode
+            # multimodal ajoute des passages, il ne retire rien aux pages.
+            for fig in figures:
+                if fig["caption"]:
+                    pages.setdefault(fig["page"], []).append(fig["caption"])
+        elif suffix == ".pdf":
             pages = pdf_pages(f, args.cache)
         elif suffix == ".md":
             pages, titles = md_sections(f)
@@ -207,6 +323,24 @@ def main() -> None:
                     (f.name, page, i, titles.get(page, ""), text),
                 )
                 n += 1
+        # Une figure décrite = un passage : légende + description du VLM, rattaché à sa page.
+        # Sans description, la légende retourne simplement dans le texte de sa page.
+        descriptions = figure_descriptions(f, args.cache) if figures else {}
+        missing = 0
+        for k, fig in enumerate(figures):
+            desc = descriptions.get(image_hash(args.cache / fig["image"]))
+            if desc is None:
+                missing += 1  # sa légende est déjà dans le texte de sa page
+                continue
+            head = f"[Figure — {fig['heading']}] " if fig["heading"] else "[Figure] "
+            text = head + (fig["caption"] or "") + "\nDescription de la figure : " + desc
+            con.execute(
+                "INSERT INTO passages (doc, page, chunk, section, kind, asset, text) VALUES (?, ?, ?, '', 'figure', ?, ?)",
+                (f.name, fig["page"], 100 + k, fig["image"], text),
+            )
+            n += 1
+        if missing:
+            print(f"  {missing} figure(s) sans description : lancer describe_figures.py")
         con.commit()
         unit = "sections" if suffix == ".md" else "pages"
         print(f"{f.name}: {len(pages)} {unit}, {n} passages ({time.time() - t0:.0f} s)")

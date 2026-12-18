@@ -1,0 +1,43 @@
+Questions : eval/questions_test_v2.csv  (fr)   embeddings : bge-m3
+Rang de la première bonne page (>10 = absente du top 10)
+
+id   type             bm25  vector  hybrid    cos1
+Q01  texte               1       1       1   0.656
+Q02  texte             >10     >10       5   0.519
+Q03  texte               2     >10       7   0.630
+Q04  texte               5     >10       3   0.605
+Q05  texte               1       1       1   0.530
+Q06  texte               1       1       1   0.667
+Q07  texte               5       1       1   0.583
+Q08  texte               1       1       1   0.740
+Q09  texte               4       1       2   0.553
+Q10  tableau             4       4       4   0.626
+Q11  tableau             2     >10       4   0.594
+Q12  tableau             9       1       2   0.586
+Q13  tableau             1       1       1   0.610
+Q14  tableau             8       4       6   0.619
+Q15  tableau             1       8       4   0.596
+Q16  tableau             1       4       2   0.622
+Q17  tableau             7       1       2   0.493
+Q18  tableau             3     >10       6   0.684
+Q19  figure             1*      1*      1*   0.587
+Q20  figure             1*       9       1   0.596
+Q21  figure             1*     >10      1*   0.583
+Q22  figure             1*      1*      1*   0.688
+Q23  figure             1*      1*      1*   0.707
+Q24  figure             2*      1*      2*   0.598
+Q25  figure             1*      2*      1*   0.706
+Q26  figure             1*      2*      1*   0.712
+Q27  figure             1*      1*      1*   0.648
+Q28  multi_docs          1       7       4   0.665
+Q29  multi_docs          1       1       1   0.649
+Q30  multi_docs          2       1       1   0.512
+Q31  sans_reponse        -       -       -   0.608  (abstention attendue)
+Q32  sans_reponse        -       -       -   0.529  (abstention attendue)
+
+                 bm25  vector  hybrid
+Recall@3          73%     60%     73%
+Recall@5          87%     70%     90%
+MRR@10           0.69    0.60    0.68
+Fig@2            100%     78%     89%
+(30 questions évaluées ; * = figure de la page attendue parmi les 2 figures remontées)

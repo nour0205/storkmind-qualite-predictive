@@ -50,6 +50,8 @@ class Hit:
     chunk: int
     text: str
     score: float  # plus grand = meilleur (BM25 inversé, cosinus ou score RRF)
+    kind: str = "texte"  # « texte » ou « figure » (description d'une figure par le VLM)
+    asset: str = ""      # figure : chemin de l'image dans cache/
 
 
 def connect(db: Path) -> sqlite3.Connection:
@@ -94,7 +96,7 @@ def bm25_search(con: sqlite3.Connection, question: str, k: int) -> list[Hit]:
         return []
     rows = con.execute(
         """
-        SELECT p.id, p.doc, p.page, p.chunk, p.text, bm25(passages_fts) AS score
+        SELECT p.id, p.doc, p.page, p.chunk, p.text, bm25(passages_fts) AS score, p.kind, p.asset
         FROM passages_fts JOIN passages p ON p.id = passages_fts.rowid
         WHERE passages_fts MATCH ?
         ORDER BY score  -- bm25() de FTS5 : plus petit = meilleur
@@ -102,7 +104,7 @@ def bm25_search(con: sqlite3.Connection, question: str, k: int) -> list[Hit]:
         """,
         (query, k),
     ).fetchall()
-    return [Hit(*r[:5], score=-r[5]) for r in rows]
+    return [Hit(*r[:5], score=-r[5], kind=r[6], asset=r[7]) for r in rows]
 
 
 # ---------------------------------------------------------------- Vectoriel
@@ -133,10 +135,10 @@ def fetch_hits(con: sqlite3.Connection, scored: list[tuple[int, float]]) -> list
         return []
     ids = [i for i, _ in scored]
     rows = con.execute(
-        f"SELECT id, doc, page, chunk, text FROM passages WHERE id IN ({','.join('?' * len(ids))})", ids
+        f"SELECT id, doc, page, chunk, text, kind, asset FROM passages WHERE id IN ({','.join('?' * len(ids))})", ids
     ).fetchall()
     by_id = {r[0]: r for r in rows}
-    return [Hit(*by_id[i], score=s) for i, s in scored]
+    return [Hit(*by_id[i][:5], score=s, kind=by_id[i][5], asset=by_id[i][6]) for i, s in scored]
 
 
 def vector_search(con: sqlite3.Connection, encoder: Encoder, question: str, k: int) -> list[Hit]:
@@ -161,6 +163,20 @@ def hybrid_search(con: sqlite3.Connection, encoder: Encoder, question: str, k: i
             rrf[h.id] = rrf.get(h.id, 0.0) + 1.0 / (RRF_K + rank)
     best = sorted(rrf.items(), key=lambda x: x[1], reverse=True)[:k]
     return fetch_hits(con, best)
+
+
+def search_multimodal(con: sqlite3.Connection, question: str, mode: str, k_text: int = 5, k_fig: int = 2,
+                      encoder: Encoder | None = None) -> tuple[list[Hit], list[Hit]]:
+    """Deux canaux : les k_text meilleurs passages de texte et, à part, les k_fig meilleures figures.
+
+    Mélangées au texte, les descriptions de figures (longues, pleines de « vitesse vibratoire »,
+    « mm/s »...) évinçaient de bons passages de texte. Avec deux canaux, le texte se classe
+    comme sans figures, et le LLM reçoit en plus les figures les plus proches de la question.
+    """
+    hits = search(con, question, mode, 4 * (k_text + k_fig) + 20, encoder)
+    text = [h for h in hits if h.kind != "figure"][:k_text]
+    figs = [h for h in hits if h.kind == "figure"][:k_fig]
+    return text, figs
 
 
 def search(con: sqlite3.Connection, question: str, mode: str, k: int, encoder: Encoder | None = None) -> list[Hit]:

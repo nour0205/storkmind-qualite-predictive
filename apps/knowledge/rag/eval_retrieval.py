@@ -4,6 +4,11 @@ Pour chaque question et chaque mode, on cherche les 10 meilleurs passages et on
 note le rang de la première page attendue (document + page PDF).
 Recall@3 / Recall@5 : part des questions dont une page attendue est dans le top 3 / 5.
 MRR@10 : moyenne de 1 / rang (0 si absente du top 10).
+Si la base contient des figures décrites (ingest.py --multimodal), la recherche a deux canaux
+(retrieval.search_multimodal) : le rang et le Recall portent sur les passages de texte, et
+Fig@2 (questions de type « figure ») donne la part des questions dont une figure de la page
+attendue est parmi les 2 figures remontées. Le Recall ne suffit pas pour ces questions : la page
+peut remonter grâce à son texte, alors que la réponse n'est lisible que dans la figure.
 
 La colonne « cos1 » donne la similarité cosinus du meilleur passage en recherche
 vectorielle : c'est un candidat pour décider de s'abstenir (question Q10).
@@ -18,9 +23,10 @@ import csv
 import sys
 from pathlib import Path
 
-from retrieval import DEFAULT_MODEL, MODELS, MODES, Encoder, connect, search
+from retrieval import DEFAULT_MODEL, MODELS, MODES, Encoder, connect, search, search_multimodal
 
 K = 10
+K_FIG = 2  # figures données au LLM en plus des passages de texte
 
 
 def parse_expected(field: str) -> set[tuple[str, int]]:
@@ -55,12 +61,14 @@ def main() -> None:
     print(f"Rang de la première bonne page (>10 = absente du top 10)\n")
     print(f"{'id':4} {'type':13} " + " ".join(f"{m:>7}" for m in modes) + ("    cos1" if encoder else ""))
 
-    stats = {m: {"h3": 0, "h5": 0, "rr": 0.0} for m in modes}
-    evaluated = 0
+    stats = {m: {"h3": 0, "h5": 0, "rr": 0.0, "f5": 0} for m in modes}
+    evaluated = n_fig = 0
     for row in rows:
         expected = parse_expected(row[source_col])
         question = row[q_col]
-        results = {m: search(con, question, m, K, encoder) for m in modes}
+        results, figs = {}, {}
+        for m in modes:
+            results[m], figs[m] = search_multimodal(con, question, m, K, K_FIG, encoder)
         cos1 = ""
         if encoder:
             top_vec = results["vector"] if "vector" in results else search(con, question, "vector", 1, encoder)
@@ -75,16 +83,20 @@ def main() -> None:
             stats[m]["h3"] += rank is not None and rank <= 3
             stats[m]["h5"] += rank is not None and rank <= 5
             stats[m]["rr"] += 1 / rank if rank else 0
-            cells.append(str(rank) if rank else ">10")
+            fig = row["type"] == "figure" and any((h.doc, h.page) in expected for h in figs[m])
+            stats[m]["f5"] += fig
+            cells.append((str(rank) if rank else ">10") + ("*" if fig else ""))
         evaluated += bool(expected)
+        n_fig += row["type"] == "figure"
         note = "  (abstention attendue)" if not expected else ""
         print(f"{row['id']:4} {row['type']:13} " + " ".join(f"{c:>7}" for c in cells) + cos1 + note)
 
         if args.verbose:
             for m in modes:
                 print(f"     {m} :")
-                for h in results[m][:5]:
-                    print(f"        {h.score:8.3f}  {h.doc[:30]} p.{h.page}  {h.text[:80]!r}")
+                for h in results[m][:5] + figs[m]:
+                    tag = "[fig] " if h.kind == "figure" else ""
+                    print(f"        {h.score:8.3f}  {h.doc[:30]} p.{h.page}  {tag}{h.text[:80]!r}")
 
     if not evaluated:
         return
@@ -92,7 +104,9 @@ def main() -> None:
     for label, key in (("Recall@3", "h3"), ("Recall@5", "h5")):
         print(f"{label:13} " + " ".join(f"{stats[m][key] / evaluated:>7.0%}" for m in modes))
     print(f"{'MRR@10':13} " + " ".join(f"{stats[m]['rr'] / evaluated:>7.2f}" for m in modes))
-    print(f"({evaluated} questions évaluées)")
+    if n_fig:
+        print(f"{'Fig@2':13} " + " ".join(f"{stats[m]['f5'] / n_fig:>7.0%}" for m in modes))
+    print(f"({evaluated} questions évaluées ; * = figure de la page attendue parmi les 2 figures remontées)")
 
 
 if __name__ == "__main__":

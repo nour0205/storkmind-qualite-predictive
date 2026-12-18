@@ -2,3 +2,4 @@ docling>=2.50
 sentence-transformers>=3.0
 sqlite-vec>=0.1.6
 pyyaml>=6.0
+easyocr>=1.7   # OCR du rapport scanné (ingest.py --multimodal)
